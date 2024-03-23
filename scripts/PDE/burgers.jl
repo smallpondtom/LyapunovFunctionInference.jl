@@ -9,6 +9,7 @@ using CairoMakie
 using Distributions: Uniform
 using Kronecker
 using LinearAlgebra
+import Parameters: @with_kw
 import HSL_jll
 
 ###############

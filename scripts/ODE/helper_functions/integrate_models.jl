@@ -1,4 +1,4 @@
-Base.@kwdef struct DataSetting
+@with_kw struct DataSetting
     N::Int
     num_ic::Int
     ti::Real

@@ -1,6 +1,7 @@
 using Kronecker
 using LinearAlgebra
 using CairoMakie
+import Parameters: @with_kw
 import Random: rand, rand!
 import DifferentialEquations: solve, ODEProblem, RK4
 import HSL_jll

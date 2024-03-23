@@ -8,6 +8,7 @@ Van der Pol oscillator Model
 using CairoMakie
 using Kronecker
 using LinearAlgebra
+import Parameters: @with_kw
 import Random: rand, rand!
 import DifferentialEquations: solve, ODEProblem, RK4
 import HSL_jll
