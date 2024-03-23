@@ -9,6 +9,7 @@ using CairoMakie
 using Distributions: Uniform
 using Kronecker
 using LinearAlgebra
+using Random: randn
 import Parameters: @with_kw
 import HSL_jll
 
@@ -16,8 +17,35 @@ import HSL_jll
 ## My modules
 ###############
 using LiftAndLearn
+using LyapunovFunctionInference
 const LnL = LiftAndLearn
-const LFI = LyapInf
+const LFI = LyapunovFunctionInference
+
+################
+## My functions
+################
+include("utilities/grf.jl")
+
+
+##################
+## Plotting Theme
+##################
+ace_light = CairoMakie.merge(Theme(
+    fontsize = 20,
+    backgroundcolor = "#F2F2F2",
+    Axis = (
+        backgroundcolor = "#F2F2F2",
+        xlabelsize = 20, xlabelpaddingg=-5,
+        xgridstyle = :dash, ygridstyle = :dash,
+        xtickalign = 1, ytickalign = 1,
+        xticksize = 10, yticksize = 10,
+        rightspinevisible = false, topspinevisible = false,
+    ),
+    Legend = (
+        backgroundcolor = "#F2F2F2",
+    ),
+), theme_latexfonts())
+
 
 ###############
 ## Setup 
@@ -58,21 +86,44 @@ opinf_options = LnL.LS_options(
 DS = opinf_options.data.DS
 Tdim_ds = size(1:DS:burgers.Tdim, 1)  # downsampled time dimension
 
-## Initial condition
-IC = Dict{Symbol,Any}(
-    :a => [3, 5, 7],
-    :b => [-0.5, 0, 0.5],
-    :c => [-0.25, 0, 0.25],
-)
-LyapInf_IC = Dict{Symbol,Any}(
-    :a => [1, 8, 15], 
-    :b => [-5, 0, 5], 
-    :c => [-3, 0, 3],
-)
-IC[:n] = Int(length(IC[:a])*length(IC[:b])*length(IC[:c]))
-IC[:f] = (a,b,c) -> exp.(-a * cos.(π .* burgers.x .+ b).^2) .+ c
-LyapInf_IC[:n] = Int(length(LyapInf_IC[:a])*length(LyapInf_IC[:b])*length(LyapInf_IC[:c]))
-LyapInf_IC[:f] = (a,b,c) -> exp.(-a * cos.(π .* burgers.x .+ b).^2) .+ c
+
+###########################################################
+## Generate initial condition from a Gaussian random field
+###########################################################
+τ = 2
+α = 1
+grf = KLGRF(τ=τ, α=α, BC="P")
+
+## Plot initial conditions
+with_theme(ace_light) do
+    fig = Figure(fontsize=20, size=(700,400))
+    ax = Axis(fig[1,1], xlabel="x", ylabel="u(x,0)", title=L"GRF: $\tau=%$τ, ~\alpha=%$α$")
+    lines = []
+    labels = []
+    for n in [1, 5, 10, 20, 50, 100]
+        ui = grf(burgers.x, n, burgers.Omega[2])
+        ln = lines!(ax, burgers.x, ui)
+        push!(lines, ln)
+        push!(labels, "N = $n")
+    end
+    Legend(fig[1,2], lines, labels)
+    display(fig)
+end
+
+# IC = Dict{Symbol,Any}(
+#     :a => [3, 5, 7],
+#     :b => [-0.5, 0, 0.5],
+#     :c => [-0.25, 0, 0.25],
+# )
+# LyapInf_IC = Dict{Symbol,Any}(
+#     :a => [1, 8, 15], 
+#     :b => [-5, 0, 5], 
+#     :c => [-3, 0, 3],
+# )
+# IC[:n] = Int(length(IC[:a])*length(IC[:b])*length(IC[:c]))
+# IC[:f] = (a,b,c) -> exp.(-a * cos.(π .* burgers.x .+ b).^2) .+ c
+# LyapInf_IC[:n] = Int(length(LyapInf_IC[:a])*length(LyapInf_IC[:b])*length(LyapInf_IC[:c]))
+# LyapInf_IC[:f] = (a,b,c) -> exp.(-a * cos.(π .* burgers.x .+ b).^2) .+ c
 
 ################################
 ## Generate the training data
