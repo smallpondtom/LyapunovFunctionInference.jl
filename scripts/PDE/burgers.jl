@@ -92,7 +92,7 @@ Tdim_ds = size(1:DS:burgers.Tdim, 1)  # downsampled time dimension
 ###########################################################
 τ = 2
 α = 1
-grf = KLGRF(τ=τ, α=α, BC="P")
+klgrf = KLGRF(τ=τ, α=α, BC="P")
 
 ## Plot initial conditions
 with_theme(ace_light) do
@@ -101,7 +101,7 @@ with_theme(ace_light) do
     lines = []
     labels = []
     for n in [1, 5, 10, 20, 50, 100]
-        ui = grf(burgers.x, n, burgers.Omega[2])
+        ui = klgrf(burgers.x, n, burgers.Omega[2])
         ln = lines!(ax, burgers.x, ui)
         push!(lines, ln)
         push!(labels, "N = $n")
@@ -109,6 +109,7 @@ with_theme(ace_light) do
     Legend(fig[1,2], lines, labels)
     display(fig)
 end
+
 
 # IC = Dict{Symbol,Any}(
 #     :a => [3, 5, 7],
