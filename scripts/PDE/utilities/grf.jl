@@ -51,16 +51,17 @@ function gen_eigenvectors(x::Array{<:Real}, L::Real, BC::String)
 end
 
 
-function (grf::KLGRF)(x::Array{<:Real}, N::Int, L::Real)::Array{Float64}
+function (grf::KLGRF)(x::Array{<:Real}, N::Int, L::Real, σ2::Real=1.0)::Array{Float64}
+    σ = sqrt(σ2)
     if grf.BC == "P"
         λi = gen_eigenvalues(grf.τ, grf.α, L, grf.BC)
         ϕ2im1, ϕ2i = gen_eigenvectors(x, L, grf.BC)
-        u = (i) -> randn() * λi(i) * ϕ2im1(i) + randn() * λi(i) * ϕ2i(i)
+        u = (i) -> σ*randn() * λi(i) * ϕ2im1(i) + σ*randn() * λi(i) * ϕ2i(i)
         return sum(u.(1:N))
     elseif grf.BC == "HD" || grf.BC == "HN"
         λi = gen_eigenvalues(grf.τ, grf.α, L, grf.BC)
         ϕi = gen_eigenvectors(x, L, grf.BC)
-        u = (i) -> randn() * λi(i) * ϕi(i)
+        u = (i) -> σ*randn() * λi(i) * ϕi(i)
         return sum(u.(1:N))
     else
         error("Boundary condition must be one of 'P', 'HD', or 'HN'.")

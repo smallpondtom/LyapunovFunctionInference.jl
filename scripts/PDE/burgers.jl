@@ -52,7 +52,7 @@ ace_light = CairoMakie.merge(Theme(
 ###############
 # First order Burger's equation setup
 burgers = LnL.burgers(
-    [0.0, 1.0], [0.0, 1.0], [0.10, 0.10],
+    [0.0, 1.0], [0.0, 0.5], [0.05, 0.05],
     2^(-7), 1e-4, 1, "periodic"
 )
 
@@ -129,26 +129,57 @@ end
 ################################
 ## Generate the training data
 ################################
+# A, F = burgers.generateEPmatrix(burgers, burgers.μs[1])
+# op_fom = LnL.operators(A=A, F=F)
+    
+# Xall = Vector{Matrix{Float64}}(undef, IC[:n])
+# Xdotall = Vector{Matrix{Float64}}(undef, IC[:n])
+# ct = 1
+# for a in IC[:a], b in IC[:b], c in IC[:c]
+#     states = burgers.semiImplicitEuler(A, F, burgers.t, IC[:f](a, b, c))
+#     tmp = states[:, 2:end]
+#     Xall[ct] = tmp[:, 1:DS:end]  # downsample data
+#     tmp = (states[:, 2:end] - states[:, 1:end-1]) / burgers.Δt
+#     Xdotall[ct] = tmp[:, 1:DS:end]  # downsample data
+#     @info "(Loop #$ct) Generated training data for a = $a, b = $b, c = $c"
+#     ct += 1
+# end
+# X = reduce(hcat, Xall)
+# R = reduce(hcat, Xdotall)
+
 A, F = burgers.generateEPmatrix(burgers, burgers.μs[1])
 op_fom = LnL.operators(A=A, F=F)
-    
-Xall = Vector{Matrix{Float64}}(undef, IC[:n])
-Xdotall = Vector{Matrix{Float64}}(undef, IC[:n])
-ct = 1
-for a in IC[:a], b in IC[:b], c in IC[:c]
-    states = burgers.semiImplicitEuler(A, F, burgers.t, IC[:f](a, b, c))
+num_IC = 20
+Xall = Vector{Matrix{Float64}}(undef, num_IC)
+Xdotall = Vector{Matrix{Float64}}(undef, num_IC)
+X_sample = nothing
+for i in 1:num_IC
+    ui = klgrf(burgers.x, 5, burgers.Omega[2], 1000)
+    states = burgers.semiImplicitEuler(A, F, burgers.t, ui)
+    X_sample = states  # Save the last sample for later use
     tmp = states[:, 2:end]
-    Xall[ct] = tmp[:, 1:DS:end]  # downsample data
+    Xall[i] = tmp[:, 1:DS:end]  # downsample data
     tmp = (states[:, 2:end] - states[:, 1:end-1]) / burgers.Δt
-    Xdotall[ct] = tmp[:, 1:DS:end]  # downsample data
-    @info "(Loop #$ct) Generated training data for a = $a, b = $b, c = $c"
-    ct += 1
+    Xdotall[i] = tmp[:, 1:DS:end]  # downsample data
+    @info "Loop #$i of generating training data"
 end
 X = reduce(hcat, Xall)
 R = reduce(hcat, Xdotall)
 
 # Compute the POD basis from the training data
 Vrmax = svd(X).U[:, 1:rmax]
+
+
+## Plot the Burgers' equation for verification
+with_theme(ace_light) do
+    fig = Figure(fontsize=20, size=(1300,500))
+    ax1 = Axis3(fig[1, 1], xlabel="x", ylabel="t", zlabel="u(x,t)")
+    surface!(ax1, burgers.x, burgers.t, X_sample)
+    ax2 = Axis(fig[1, 2], xlabel="x", ylabel="t")
+    hm = heatmap!(ax2, burgers.x, burgers.t, X_sample)
+    Colorbar(fig[1, 3], hm)
+    display(fig)
+end
 
 #####################################
 ## Compute the intrusive POD model
@@ -186,7 +217,7 @@ R_lf = reduce(hcat, Xdotall)
 ds2= 1  # another downsampling for lyapinf
 int_lyapinf_options = LFI.Int_LyapInf_options(
     extra_iter=3,
-    optimizer="ipopt",
+    optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
@@ -243,8 +274,8 @@ if sampling
     c_star1, c_all1, _ = LFI.doa_sampling(
         V,
         Vdot,
-        1e6, rmax, [(-4.4,4.4) for _ in 1:rmax]; n_strata=2^4,
-        method="enhanced", history=true, uniform_state_space=true, gp=burgers.Xdim,
+        1e7, rmax, [(-5,5) for _ in 1:rmax]; n_strata=2^rmax,
+        method="memory", history=true, uniform_state_space=true, gp=burgers.Xdim,
         sampler="sobol"
     )
 else
@@ -252,8 +283,7 @@ else
 end
 ρmin1 = sqrt(1/maximum(eigvals(P_int)))
 ρstar1 = sqrt(c_star1/maximum(eigvals(P_int)))
-# ρskp1 = LFI.skp_stability_rad(P_int, op_int.A, op_int.H)
-ρskp1 = 1.0
+ρskp1 = LFI.skp_stability_rad(P_int, op_int.A, op_int.H)
 println("POD: c* = $c_star1, ρ = $ρmin1, ρstar = $ρstar1, ρskp = $ρskp1")
 
 ##

@@ -87,7 +87,7 @@ function skp_stability_rad(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::Un
     end
     λmax_P = maximum(eigvals(P))
     ρ_skp = c_skp / sqrt(λmax_P)
-    return ρ_skp
+    return ρ_skp, c_skp
 end
 
 

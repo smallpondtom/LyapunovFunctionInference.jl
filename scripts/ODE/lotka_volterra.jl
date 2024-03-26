@@ -65,7 +65,7 @@ P1, Q, cost, ∇cost = LFI.Int_LyapInf(ops, X, lyapinf_options; Pi=1.0I(2))
 
 ## Compute the DoAs
 ρ_min, ρ_max = LFI.DoA(P1)
-ρ_est = LFI.skp_stability_rad(P1, ops.A, ops.H; dims=(1,2))
+ρ_est, _ = LFI.skp_stability_rad(P1, ops.A, ops.H; dims=(1,2))
 
 ## Sample the maximum level c
 c_star1, c_all, x_sample = nothing, nothing, nothing
@@ -117,7 +117,7 @@ P2, Q, cost, ∇cost = LFI.NonInt_LyapInf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 
 ## Compute the DoAs
 ρ_min, ρ_max = LFI.DoA(P2)
-ρ_est = LFI.skp_stability_rad(P2, ops.A, ops.H; dims=(1,2))
+ρ_est, _ = LFI.skp_stability_rad(P2, ops.A, ops.H; dims=(1,2))
 
 ## Sample the maximum level c
 V2 = (x) -> x' * P2 * x
