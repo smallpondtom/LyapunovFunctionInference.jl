@@ -6,6 +6,7 @@ Van der Pol oscillator Model
 ## Packages
 ##############
 using CairoMakie
+using DelimitedFiles: writedlm
 using Kronecker
 using LinearAlgebra
 import Parameters: @with_kw
@@ -35,7 +36,8 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
-
+SAVEDATA = false
+SAVEFIG = false
 
 
 ########
@@ -48,10 +50,16 @@ datasetting = DataSetting(
     ti=0.0, tf=5.0,         # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
-    x0_bnds=(-4.0, 4.0),    # initial condition bounds
+    x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="C"          # model type
 )
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+
+## Save the data
+if SAVEDATA
+    writedlm("data/van_der_pol/X.txt", X)
+    writedlm("data/van_der_pol/Xdot.txt", Xdot)
+end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
@@ -76,7 +84,7 @@ Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.E * ⊘(x,x,x)
 c_star1, c_all, x_sample = LFI.doa_sampling(
     V1,
     Vdot1,
-    1000, 2, (-3.0,3.0);
+    1e5, 2, (-3.0,3.0);
     method="memory", history=true
 )
 
@@ -91,7 +99,8 @@ println("ρ_star = ", ρ_star1)
 fig21 = plot_cstar_convergence(c_all)
 fig22 = plot_doa_results(
     ops, c_star1, x_sample, P1, Vdot1, (-3.0,3.0), (-3.0,3.0);
-    heatmap_lb=-5e-2, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA", dims="C"
+    heatmap_lb=-0.2, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA", dims="C",
+    with_samples=false
 )
 display(fig21)
 display(fig22)
@@ -117,7 +126,7 @@ Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.E * ⊘(x,x,x)
 c_star2, c_all, x_sample = LFI.doa_sampling(
     V2,
     Vdot2,
-    1000, 2, (-3.0,3.0);
+    1e5, 2, (-3.0,3.0);
     method="memory", history=true
 )
 
@@ -132,7 +141,8 @@ println("ρ_star = ", ρ_star2)
 fig23 = plot_cstar_convergence(c_all)
 fig24 = plot_doa_results(
     ops, c_star2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0);
-    heatmap_lb=-5e-2, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="C"
+    heatmap_lb=-0.3, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="C",
+    with_samples=false
 )
 display(fig23)
 display(fig24)
@@ -146,8 +156,17 @@ display(fig25)
 
 ## Verify the DoA
 ρ_mc, fig26 = verify_doa(
-    ρ_star1, ρ_star2, 
+    ρ_star1, ρ_star2, ρ_est,
     ([ops.A, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
     (-3.0,3.0), 5000; M=1.0, dim=datasetting.N
 )
 display(fig26)
+
+
+## Save the figures
+if SAVEFIG
+    save("plot/van_der_pol/intrusive.png", fig22)
+    save("plot/van_der_pol/nonintrusive.png", fig24)
+    save("plot/van_der_pol/comparison.png", fig25)
+    save("plot/van_der_pol/verify.png", fig26)
+end

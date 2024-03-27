@@ -5,7 +5,7 @@ function plot_cstar_convergence(c_all)
         title="Level Convergence",
         ylabel=L"c_*",
         xlabel="Sample Number",
-        xticks=0:(length(c_all)÷10):length(c_all),
+        xticks=0:(length(c_all)÷4):length(c_all),
     )
     lines!(ax1, 1:length(c_all), c_all)
     return fig1
@@ -13,7 +13,8 @@ end
 
 
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
-         heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q")
+         heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
+         with_samples=true)
     fig2 = Figure(size=(800,800), fontsize=20)
     ax2 = Axis(fig2[1,1],
         title=ax2title,
@@ -35,7 +36,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     rowsize!(fig2.layout, 1, ax2.scene.px_area[].widths[2])
 
     # Scatter plot of Monte Carlo samples
-    if !isnothing(x_sample)
+    if with_samples
         scatter!(ax2, x_sample[1,:], x_sample[2,:], color=:red, alpha=0.6)
     end
 
@@ -64,8 +65,8 @@ end
 
 # Plot the DoA results for 3D
 function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zrange;
-         meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
-         with_streamplot=true, with_samples=true, animate=false, contour_levels=35)
+         meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q",
+         with_streamplot=true, with_samples=true, animate=false)
     fig2 = Figure(size=(1000,900), fontsize=20)
     ax2 = Axis3(fig2[1,1],
         title=ax2title,
@@ -85,9 +86,13 @@ function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zra
 
     data = [Vdot([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
     data = data .* (data .>= 0)
-    contour!(ax2, xpoints, ypoints, zpoints, data, 
-        transparent=true,
-        alpha=0.2, levels=contour_levels
+    # contour!(ax2, xpoints, ypoints, zpoints, data, 
+    #     transparent=true,
+    #     alpha=0.2, levels=contour_levels
+    # )
+    volume!(ax2, xpoints, ypoints, zpoints, data, 
+        algorithm=:iso, isorange=0.5, colormap=:hsv,
+        colorrange=(0,0.01)
     )
     # Colorbar(fig2[:, end+1], vol, label=L"\dot{V}(x) \leq 0")
     # rowsize!(fig2.layout, 1, ax2.scene.px_area[].widths[2])
@@ -212,8 +217,42 @@ function plot_doa_comparison_results(A, F, c_star1, c_star2, P1, P2, Vdot1, Vdot
     return fig
 end
 
+
+
+function plot_doa_comparison_results_3d(ρ_int, ρ_nonint, ρ_skp, domain)
+    # Initialize the plot
+    fig = Figure(size=(1100,600), fontsize=20)
+    ax = Axis3(fig[1,1],
+        xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        xlabelsize=25, ylabelsize=25, zlabelsize=25,
+        limits=(domain..., domain..., domain...),
+        azimuth=1.3π,
+        aspect=(1,1,1)
+    )
+    colsize!(fig.layout, 1, Aspect(1, 1.0))
+
+
+    # Plot the spheres
+    S = (a,u,v) -> [a*cos(u)*sin(v), a*sin(u)*sin(v), a*cos(v)]    # Sphere
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in S.(ρ_int, u, v')] for i in 1:3]
+    w1 = wireframe!(ax, xs, ys, zs, color=:blue3)
+    xs, ys, zs = [[p[i] for p in S.(ρ_nonint, u, v')] for i in 1:3]
+    w2 = wireframe!(ax, xs, ys, zs, color=:orange)
+    xs, ys, zs = [[p[i] for p in S.(ρ_skp, u, v')] for i in 1:3]
+    w3 = wireframe!(ax, xs, ys, zs, color=:red3)
+
+    # Legend
+    Legend(fig[1,2], [w1, w2, w3], ["Intrusive LyapInf", "Non-Intrusive LyapInf", "SKP"])
+
+    return fig
+end
+
+
+
+
 # Function to verify the actual domain of attraction using Monte-Carlo sampling
-function verify_doa(ρ_int, ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
+function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; M=1, dim=2)
     # Initialize the plot
     fig = Figure(size=(1000,600), fontsize=20)
     ax = Axis(fig[1:3,1:3],
@@ -257,6 +296,9 @@ function verify_doa(ρ_int, ρ_nonint, integration_params, domain, max_iter; M=1
     px = ρ_nonint * cos.(range(0, 2π, length=1000))
     py = ρ_nonint * sin.(range(0, 2π, length=1000))
     lines!(ax, px, py, color=:orange, linestyle=:dash, linewidth=3, label="")
+    px = ρ_skp * cos.(range(0, 2π, length=1000))
+    py = ρ_skp * sin.(range(0, 2π, length=1000))
+    lines!(ax, px, py, color=:red3, linestyle=:solid, linewidth=3, label="")
 
     # Legend 
     elem1 = MarkerElement(color=:green3, markersize=10, marker=:circle, strokewidth=0)
@@ -264,88 +306,162 @@ function verify_doa(ρ_int, ρ_nonint, integration_params, domain, max_iter; M=1
     elem3 = LineElement(color=:black, linestyle=:solid, linewidth=3)
     elem4 = LineElement(color=:blue3, linestyle=:dash, linewidth=3)
     elem5 = LineElement(color=:orange, linestyle=:dash, linewidth=3)
+    elem6 = LineElement(color=:red3, linestyle=:solid, linewidth=3)
     if M != 1
         Legend(fig[2,4:5],
-            [elem1, elem2, elem3, elem4, elem5], 
+            [elem1, elem2, elem3, elem4, elem5, elem6], 
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
                 L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$"
+                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
             ], rowgap = 8
         )
     else
         Legend(fig[2,4:5],
-            [elem1, elem2, elem3, elem4, elem5], 
+            [elem1, elem2, elem3, elem4, elem5, elem6], 
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
                 L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$"
+                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
             ], rowgap = 8
         )
     end
     return ρ_est, fig
 end
 
-function verify_doa_3D(ρ_int, ρ_nonint, integration_params, domain, max_iter; 
-                        M=1, dim=3, animate=false)
+function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; 
+                        M=1, dim=3, animate=false, show_samples_3d=false, every_k_loop_sample_2d=4)
     # Initialize the plot
-    fig = Figure(size=(1100,600), fontsize=20)
-    ax = Axis3(fig[1:3,1:3],
+    fig = Figure(size=(1050,900), fontsize=22)
+    ax11 = Axis(fig[1:2,6:7],
+        xlabel=L"x_1", ylabel=L"x_2",
+        xlabelsize=25, ylabelsize=25,
+        limits=(domain..., domain...),
+        aspect=DataAspect()
+    )
+    ax12 = Axis(fig[3:4,6:7],
+        xlabel=L"x_1", ylabel=L"x_3",
+        xlabelsize=25, ylabelsize=25,
+        limits=(domain..., domain...),
+        aspect=DataAspect()
+    )
+    ax13 = Axis(fig[5:6,6:7],
+        xlabel=L"x_2", ylabel=L"x_3",
+        xlabelsize=25, ylabelsize=25,
+        limits=(domain..., domain...),
+        aspect=DataAspect()
+    )
+    ax2 = Axis3(fig[3:6,1:5],
         xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
         xlabelsize=25, ylabelsize=25, zlabelsize=25,
         limits=(domain..., domain..., domain...),
-        perspectiveness=0.2, azimuth=0.8π, elevation=0.05π, 
+        azimuth=0.8π, elevation=0.05π,
         aspect=(1,1,1)
     )
-    colsize!(fig.layout, 1, Aspect(1, 1.0))
+    # colsize!(fig.layout, 1, Aspect(1, 1.0))
+    colsize!(fig.layout, 5, Aspect(1, 1))
+    colsize!(fig.layout, 6, Aspect(1, 1))
+
 
     ops, ti, tf, dt, type = integration_params
     ρ_est = Inf  # initialize the estimated DoA
-    for _ in 1:max_iter
+    for iter in 1:max_iter
+        # Plot the 3D sample
         lb, ub = domain
         x0 = (ub .- lb) .* rand(dim) .+ lb
         data, _, _ = integrate_model(ops, x0, ti, tf, dt, type, dim)
         δ = norm(data[:,1], 2)
         ϵ = maximum(norm.(eachcol(data), 2))
         η = ϵ / δ
-
-        # Plot the sample
         if η <= M
-            meshscatter!(
-                ax, data[1,1], data[2,1], data[3,1], 
-                color=:green3, label="", strokewidth=0, markersize=0.08, alpha=0.25,
-                lightposition=Vec3f(10, 5, 2),
-                ambient=Vec3f(0.95, 0.95, 0.95),
-                backlight=1.0f0
-            )
+            # if show_samples_3d 
+            #     meshscatter!(
+            #         ax2, data[1,1], data[2,1], data[3,1], 
+            #         color=:green3, label="", strokewidth=0, markersize=0.08, alpha=0.05,
+            #         lightposition=Vec3f(10, 5, 2),
+            #         ambient=Vec3f(0.95, 0.95, 0.95),
+            #         backlight=1.0f0
+            #     )
+            # end
         else
-            meshscatter!(
-                ax, data[1,1], data[2,1], data[3,1], 
-                color=:red, label="", strokewidth=0, markersize=0.08, alpha=0.25,
-                lightposition=Vec3f(10, 5, 2),
-                ambient=Vec3f(0.95, 0.95, 0.95),
-                backlight=1.0f0
-            )
-
+            if show_samples_3d
+                meshscatter!(
+                    ax2, data[1,1], data[2,1], data[3,1], 
+                    color=:red, label="", strokewidth=0, markersize=0.08, alpha=0.4,
+                    lightposition=Vec3f(10, 5, 2),
+                    ambient=Vec3f(0.95, 0.95, 0.95),
+                    backlight=1.0f0
+                )
+            end
             # Update the estimated DoA
             if ρ_est > δ
                 ρ_est = δ
             end
         end
+
+        if iter % every_k_loop_sample_2d == 0
+            # Plot the 2D samples
+            data, _, _ = integrate_model(ops, [x0[1], x0[2], 0.0], ti, tf, dt, type, dim)
+            δ = norm(data[:,1], 2)
+            ϵ = maximum(norm.(eachcol(data), 2))
+            η = ϵ / δ
+            if η <= M
+                scatter!(ax11, data[1,1], data[2,1], color=:green3, label="", strokewidth=0) 
+            else
+                scatter!(ax11, data[1,1], data[2,1], color=:red, label="", strokewidth=0)
+            end
+
+            data, _, _ = integrate_model(ops, [x0[1], 0.0, x0[3]], ti, tf, dt, type, dim)
+            δ = norm(data[:,1], 2)
+            ϵ = maximum(norm.(eachcol(data), 2))
+            η = ϵ / δ
+            if η <= M
+                scatter!(ax12, data[1,1], data[3,1], color=:green3, label="", strokewidth=0) 
+            else
+                scatter!(ax12, data[1,1], data[3,1], color=:red, label="", strokewidth=0)
+            end
+
+            data, _, _ = integrate_model(ops, [0.0, x0[2], x0[3]], ti, tf, dt, type, dim)
+            δ = norm(data[:,1], 2)
+            ϵ = maximum(norm.(eachcol(data), 2))
+            η = ϵ / δ
+            if η <= M
+                scatter!(ax13, data[2,1], data[3,1], color=:green3, label="", strokewidth=0) 
+            else
+                scatter!(ax13, data[2,1], data[3,1], color=:red, label="", strokewidth=0)
+            end
+        end
     end
+
+
+
     # Plot the spheres
     S = (a,u,v) -> [a*cos(u)*sin(v), a*sin(u)*sin(v), a*cos(v)]    # Sphere
     u, v = range(0, 2π, length=20), range(0, π, length=20)
     xs, ys, zs = [[p[i] for p in S.(ρ_int, u, v')] for i in 1:3]
-    wireframe!(ax, xs, ys, zs, color=:blue3)
+    wireframe!(ax2, xs, ys, zs, color=:blue3)
     xs, ys, zs = [[p[i] for p in S.(ρ_nonint, u, v')] for i in 1:3]
-    wireframe!(ax, xs, ys, zs, color=:orange)
+    wireframe!(ax2, xs, ys, zs, color=:orange)
     xs, ys, zs = [[p[i] for p in S.(ρ_est, u, v')] for i in 1:3]
-    wireframe!(ax, xs, ys, zs, color=:black)
+    wireframe!(ax2, xs, ys, zs, color=:black)
+    xs, ys, zs = [[p[i] for p in S.(ρ_skp, u, v')] for i in 1:3]
+    wireframe!(ax2, xs, ys, zs, color=:red3)
+
+    # Plot the circles
+    px = (ρ) -> ρ * cos.(range(0, 2π, length=1000))
+    py = (ρ) -> ρ * sin.(range(0, 2π, length=1000))
+    for ax in [ax11, ax12, ax13]
+        lines!(ax, px(ρ_est), py(ρ_est), color=:black, linestyle=:solid, linewidth=3, label="")
+        lines!(ax, px(ρ_int), py(ρ_int), color=:blue3, linestyle=:dash, linewidth=3, label="")
+        lines!(ax, px(ρ_nonint), py(ρ_nonint), color=:orange, linestyle=:dash, linewidth=3, label="")
+        lines!(ax, px(ρ_skp), py(ρ_skp), color=:red3, linestyle=:solid, linewidth=3, label="")
+    end
 
     # mesh!(Sphere(Point3f(0,0,0), ρ_int), color=:blue3, alpha=0.3)
     # mesh!(Sphere(Point3f(0,0,0), ρ_nonint), color=:orange, alpha=0.3)
@@ -357,29 +473,38 @@ function verify_doa_3D(ρ_int, ρ_nonint, integration_params, domain, max_iter;
     elem3 = PolyElement(color=:black, strokecolor=:transparent)
     elem4 = PolyElement(color=:blue3, strokecolor=:transparent)
     elem5 = PolyElement(color=:orange, strokecolor=:transparent)
-    if M != 1
-        Legend(fig[2,4:5],
-            [elem1, elem2, elem3, elem4, elem5], 
-            [
+    elem6 = PolyElement(color=:red3, strokecolor=:transparent)
+    if show_samples_3d
+        elements = [elem1, elem2, elem3, elem4, elem5, elem6]
+        if M != 1
+            labels = [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
                 L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$"
-            ], rowgap = 8
-        )
-    else
-        Legend(fig[2,4:5],
-            [elem1, elem2, elem3, elem4, elem5], 
-            [
+                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
+            ]
+        else
+            labels = [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
                 L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$"
-            ], rowgap = 8
-        )
+                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
+            ]
+        end
+    else
+        elements = [elem3, elem4, elem5, elem6]
+        labels = [
+            L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
+            L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
+            L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+            L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
+        ]
     end
+    Legend(fig[1:2,1:5], elements, labels, rowgap = 8)
 
     if animate
         start_angle = 0.8π

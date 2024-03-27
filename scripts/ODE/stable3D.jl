@@ -5,6 +5,7 @@ A stable 3D model
 ##############
 ## Packages
 ##############
+using DelimitedFiles: writedlm
 using GLMakie 
 using Kronecker
 using LinearAlgebra
@@ -35,6 +36,8 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
+SAVEDATA = false
+SAVEFIG = false
 
 
 
@@ -44,14 +47,20 @@ SAMPLE = true
 ops = Stable3D()  # Get the operators
 datasetting = DataSetting(
     N=3,                    # dimension
-    num_ic=20,              # number of initial conditions
+    num_ic=10,              # number of initial conditions
     ti=0.0, tf=10.0,         # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
-    x0_bnds=(-3.0, 3.0),    # initial condition bounds
+    x0_bnds=(-2.0, 2.0),    # initial condition bounds
     model_type="QC"         # model type
 )
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+
+## Save the data
+if SAVEDATA
+    writedlm("data/stable3D/X.csv", X, ",")
+    writedlm("data/stable3D/Xdot.csv", Xdot, ",")
+end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
@@ -76,7 +85,7 @@ Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.F * (x ⊘ x) + 2*x' * P1 * o
 c_star1, c_all, x_sample = LFI.doa_sampling(
     V1,
     Vdot1,
-    1000, 3, (-4.0,4.0);
+    1e5, 3, (-3.0,3.0);
     method="memory", history=true
 )
 
@@ -91,8 +100,8 @@ println("ρ_star = ", ρ_star1)
 fig31 = plot_cstar_convergence(c_all)
 fig32 = plot_doa_results_3D(
     ops, c_star1, x_sample, P1, Vdot1, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
-    meshsize=1e-1, ax2title="Intrusive LyapInf: DoA", dims="QC",
-    with_streamplot=false, with_samples=false, animate=false, contour_levels=35
+    meshsize=2.5e-2, ax2title="Intrusive LyapInf: DoA", dims="QC",
+    with_streamplot=false, with_samples=false, animate=false
 )
 display(GLMakie.Screen(), fig31)
 display(GLMakie.Screen(), fig32)
@@ -119,7 +128,7 @@ Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x) + 2*x' * P2
 c_star2, c_all, x_sample = LFI.doa_sampling(
     V2,
     Vdot2,
-    1000, 3, (-3.0,3.0);
+    1e5, 3, (-3.0,3.0);
     method="memory", history=true
 )
 
@@ -134,17 +143,32 @@ println("ρ_star = ", ρ_star2)
 fig33 = plot_cstar_convergence(c_all)
 fig34 = plot_doa_results_3D(
     ops, c_star2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
-    meshsize=1e-1, ax2title="Non-Intrusive LyapInf: DoA", dims="QC",
-    with_streamplot=true, with_samples=true, animate=false, contour_levels=35
+    meshsize=2.5e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="QC",
+    with_streamplot=false, with_samples=false, animate=false
 )
 display(GLMakie.Screen(), fig33)
 display(GLMakie.Screen(), fig34)
 
 
+## Plot the comparison
+fig35 = plot_doa_comparison_results_3d(ρ_star1, ρ_star2, ρ_est, (-3.0,3.0))
+display(GLMakie.Screen(), fig35)
+
+
 ## Verify the DoA
 ρ_mc, fig35 = verify_doa_3D(
-    ρ_star1, ρ_star2, 
+    ρ_star1, ρ_star2, ρ_est,
     ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    (-3.0,3.0), 5000; M=1.0, dim=datasetting.N, animate=false
+    (-3.0,3.0), 5000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
+    every_k_loop_sample_2d=4
 )
-display(fig35)
+display(GLMakie.Screen(), fig35)
+
+
+## Save the figures
+if SAVEFIG
+    save("plot/stable3D/intrusive.png", fig32)
+    save("plot/stable3D/nonintrusive.png", fig33)
+    save("plot/stable3D/comparison.png", fig34)
+    save("plot/stable3D/verify.png", fig35)
+end

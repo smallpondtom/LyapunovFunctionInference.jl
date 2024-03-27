@@ -6,6 +6,7 @@ Lotka-Volterra Predator-Prey Model
 ## Packages
 ##############
 using CairoMakie
+using DelimitedFiles: writedlm
 using Kronecker
 using LinearAlgebra
 import Parameters: @with_kw
@@ -35,6 +36,8 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
+SAVEDATA = false
+SAVEFIG = false
 
 
 ########
@@ -47,10 +50,16 @@ datasetting = DataSetting(
     ti=0.0, tf=10.0,        # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
-    x0_bnds=(-4.0, 4.0),    # initial condition bounds
+    x0_bnds=(-2.0, 2.0),    # initial condition bounds
     model_type="Q"          # model type
 )
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+
+## Save the data
+if SAVEDATA
+    writedlm("data/lotka_volterra/X.csv", X, ",")
+    writedlm("data/lotka_volterra/Xdot.csv", Xdot, ",")
+end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
@@ -75,7 +84,7 @@ if SAMPLE
     c_star1, c_all, x_sample = LFI.doa_sampling(
         V1,
         Vdot1,
-        1000, 2, (-5,5);
+        1e5, 2, (-5,5);
         method="memory", history=true, n_strata=128, uniform_state_space=true
     )
 else
@@ -98,7 +107,8 @@ println("ρ_star = ", ρ_star1)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     ops, c_star1, x_sample, P1[1:2,1:2], Vdot1, (-5,5), (-5,5);
-    heatmap_lb=-1, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA"
+    heatmap_lb=-5, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA",
+    with_samples=false
 )
 display(fig11)
 display(fig12)
@@ -125,7 +135,7 @@ Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x)
 c_star2, c_all, x_sample = LFI.doa_sampling(
     V2,
     Vdot2,
-    1000, 2, (-5,5);
+    1e5, 2, (-5,5);
     method="memory", history=true, n_strata=8, uniform_state_space=true
 )
 
@@ -140,7 +150,8 @@ println("ρ_star = ", ρ_star2)
 fig13 = plot_cstar_convergence(c_all)
 fig14 = plot_doa_results(
     ops, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-5,5), (-5,5);
-    heatmap_lb=-5, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA"
+    heatmap_lb=-5, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA",
+    with_samples=false
 )
 display(fig13)
 display(fig14)
@@ -154,8 +165,17 @@ display(fig15)
 
 ## Verify the DoA using Monte Carlo
 ρ_mc, fig16 = verify_doa(
-    ρ_star1, ρ_star2, 
+    ρ_star1, ρ_star2, ρ_est, 
     ([ops.A, ops.F], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
     (-5,5), 5000; M=1.0, dim=datasetting.N
 )
 display(fig16)
+
+
+## Save the figures
+if SAVEFIG
+    save("plot/lotka_volterra/intrusive.png", fig12)
+    save("plot/lotka_volterra/nonintrusive.png", fig14)
+    save("plot/lotka_volterra/comparison.png", fig15)
+    save("plot/lotka_volterra/verify.png", fig16)
+end

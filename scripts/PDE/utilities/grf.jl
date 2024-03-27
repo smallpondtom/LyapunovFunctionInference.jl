@@ -2,7 +2,7 @@
 A function to sample from a special kind of Gaussian random field.
 """
 
-@with_kw struct KLGRF
+@with_kw mutable struct KLGRF
     τ::Float64
     α::Float64
     BC::String
@@ -67,54 +67,3 @@ function (grf::KLGRF)(x::Array{<:Real}, N::Int, L::Real, σ2::Real=1.0)::Array{F
         error("Boundary condition must be one of 'P', 'HD', or 'HN'.")
     end
 end
-
-
-# function compute_eigenvalues(i::Int, τ::Float64, α::Float64, L::Real, BC::String)::Float64
-#     if BC == "P"
-#         λi2 = τ^(2*α-1) * (4 * i^2 * π^2 / L^2 + τ^2)^(-α)
-#     elseif BC == "HD" || BC == "HN"
-#         λi2 = τ^(2*α-1) * (i^2 * π^2 / L^2 + τ^2)^(-α)
-#     else
-#         error("Boundary condition must be one of 'P', 'HD', or 'HN'.")
-#     end
-#     return sqrt(λi2)
-# end
-
-# function compute_eigenvalues(i::Array{<:Int}, τ::Float64, α::Float64, L::Real, BC::String)::Array{Float64}
-#     return [compute_eigenvalues(index, τ, α, L, BC) for index in i]
-# end
-
-# function compute_eigenvectors(x::Array{<:Real}, i::Int, L::Real, BC::String)::Float64
-#     if BC == "P"
-#         return sqrt(2/L) * sin.(2 * i * π * x / L) + sqrt(2/L) * cos.(2 * i * π * x / L)
-#     elseif BC == "HD"
-#         return sqrt(2/L) * sin(i * π * x / L)
-#     elseif BC == "HN"
-#         return sqrt(2/L) * cos(i * π * x / L)
-#     else
-#         error("Boundary condition must be one of 'P', 'HD', or 'HN'.")
-#     end
-# end
-
-# function compute_eigenvectors(x::Array{<:Real}, i::Int, L::Real, BC::String)::Float64
-#     if BC == "P"
-#         return sqrt(2/L) * sin.(2 * i * π * x / L), sqrt(2/L) * cos.(2 * i * π * x / L)
-#     elseif BC == "HD"
-#         return sqrt(2/L) * sin(i * π * x / L)
-#     elseif BC == "HN"
-#         return sqrt(2/L) * cos(i * π * x / L)
-#     else
-#         error("Boundary condition must be one of 'P', 'HD', or 'HN'.")
-#     end
-# end
-
-# function compute_eigenvectors(x::Array{<:Real}, i::Array{<:Int}, L::Real, BC::String)::Array{Float64}
-#     all_eigvecs = [compute_eigenvectors(x, index, L, BC) for index in i]
-#     return reduce(hcat, all_eigvecs)
-# end
-
-
-# function compute_eigenvectors(x::Array{<:Real}, i::Array{<:Int}, L::Real, BC::String)::Array{Float64}
-#     all_eigvecs = [compute_eigenvectors(x, index, L, BC) for index in i]
-#     return reduce(hcat, all_eigvecs)
-# end
