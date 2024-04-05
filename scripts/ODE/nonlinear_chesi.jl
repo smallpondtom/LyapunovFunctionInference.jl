@@ -1,0 +1,129 @@
+"""
+Nonlinear model by Chesi
+"""
+
+##############
+## Packages
+##############
+using CairoMakie
+using DelimitedFiles: writedlm
+using Kronecker
+using LinearAlgebra
+import Parameters: @with_kw
+import Random: rand, rand!
+import DifferentialEquations: solve, ODEProblem, RK4
+import HSL_jll
+
+
+################
+## My modules
+################
+using LiftAndLearn
+using LyapunovFunctionInference
+const LnL = LiftAndLearn
+const LFI = LyapunovFunctionInference
+
+
+################
+## My functions
+################ 
+include("helper_functions/models.jl")
+include("helper_functions/integrate_models.jl")  # load this before visualization.jl
+include("helper_functions/visualization.jl")
+
+
+##########
+## CONSTS
+##########
+SAMPLE = true
+SAVEDATA = false
+SAVEFIG = false
+
+
+########
+## Main
+########
+f = Nonlinear_Chesi()  # Get the operators
+datasetting = DataSetting(
+    N=2,                    # dimension
+    num_ic=40,              # number of initial conditions
+    ti=0.0, tf=10.0,        # initial and final time
+    dt=0.001,               # time step
+    DS=100,                 # down-sampling
+    x0_bnds=(-3.0, 2.0),    # initial condition bounds
+    model_type="N"          # model type
+)
+while true
+    global X, Xdot = try
+        generate_data(datasetting, f)  # Generate the data
+    catch 
+        continue
+    end
+    break
+end
+
+## Save the data
+if SAVEDATA
+    writedlm("data/nonlinear_chesi/X.csv", X, ",")
+    writedlm("data/nonlinear_chesi/Xdot.csv", Xdot, ",")
+end
+
+
+## Compute the Lyapunov function using Non-Intrusive LyapInf
+lyapinf_options = LFI.NonInt_LyapInf_options(
+    extra_iter=3,
+    optimizer="SCS",
+    ipopt_linear_solver="ma86",
+    verbose=true,
+    optimize_PandQ="P",
+    HSL_lib_path=HSL_jll.libhsl_path,
+)
+P2, Q, cost, ∇cost = LFI.NonInt_LyapInf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+
+
+## Compute the DoAs
+ρ_min, ρ_max = LFI.DoA(P2)
+
+## Sample the maximum level c
+V2 = (x) -> x' * P2 * x
+Vdot2 = (x) -> 2*x' * P2 * f(x)
+c_star2, c_all, x_sample = LFI.doa_sampling(
+    V2,
+    Vdot2,
+    1e5, 2, (-5,5);
+    method="memory", history=true, n_strata=8, uniform_state_space=true
+)
+
+## Print the results
+ρ_star2 = sqrt(c_star2) * ρ_min
+println("c_star1 = ", c_star2)
+println("ρ_min = ", ρ_min)
+println("ρ_star = ", ρ_star2)
+
+## Plot c convergence and DoAs for non-intrusive method
+fig11 = plot_cstar_convergence(c_all)
+fig12 = plot_doa_results(
+    f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
+    heatmap_lb=-1e-1, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA",
+    with_samples=false, dims="N"
+)
+display(fig11)
+display(fig12)
+
+
+## Verify the DoA using Monte Carlo
+ρ_mc, fig13 = verify_doa(
+    ρ_star2,
+    (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
+    (-3,3), 5000; M=1.0, dim=datasetting.N
+)
+display(fig13)
+
+
+## Save the figures
+if SAVEFIG
+    save("plot/nonlinear_chesi/nonintrusive.png", fig12)
+    save("plot/nonlinear_chesi/verify.png", fig13)
+end
+
+

@@ -41,6 +41,38 @@ function Stable3D()
 end
 
 
+# Nonlinear pendulum
+function NonlinearPendulum()
+    f = (x) -> [x[2]; -sin(x[1]) - 0.5*x[2]]
+    return f
+end
+
+
+# Two-machine power system
+function TwoMachinePowerSystem()
+    A = zeros(2,2)
+    A[1,2] = 1.0
+    A[2,2] = -0.5
+    δ = π/8
+    f = (x) -> A*x + [0; -sin(x[1] + δ) + sin(δ)]
+    return f
+end
+
+
+# Nonlinear example by Chesi
+function Nonlinear_Chesi()
+    A = zeros(2,2)
+    A[1,1] = -1.0
+    A[1,2] = 1.0
+    A[2,1] = -1.0
+    A[2,2] = -1.0
+    H = LnL.makeQuadOp(2, [(1,2,2)], [1.0])
+    F = LnL.H2F(H)
+    f = (x) -> A*x + F*(x ⊘ x) + [0.5 * (exp(x[1]) - 1.0); 0.5 * x[1] * sin(max(min(x[2],1e6),-1e6))*exp(x[1])]
+    return f
+end
+
+
 ## ODE models
 function lin_quad_model!(xdot, x, p, t)
     A, F = p[1], p[2]
@@ -55,4 +87,8 @@ end
 function lin_quad_cubic_model!(xdot, x, p, t)
     A, F, E = p[1], p[2], p[3]
     xdot .= A * x + F * (x ⊘ x) + E * ⊘(x,x,x)
+end
+
+function nonlinear_model!(xdot, x, f, t)
+    xdot .= f(x)
 end

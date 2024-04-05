@@ -10,7 +10,7 @@
 end
 
 # Integrate the model
-function integrate_model(ops::AbstractArray{<:AbstractArray{<:Real}}, x0::Array{<:Real}, 
+function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Function}, x0::Array{<:Real}, 
                         ti::Real, tf::Real, dt::Real, type::String, dim::Int)
     if type == "Q"
         prob = ODEProblem(lin_quad_model!, x0, (ti, tf), ops)
@@ -18,6 +18,8 @@ function integrate_model(ops::AbstractArray{<:AbstractArray{<:Real}}, x0::Array{
         prob = ODEProblem(lin_cubic_model!, x0, (ti, tf), ops)
     elseif type == "QC"
         prob = ODEProblem(lin_quad_cubic_model!, x0, (ti, tf), ops)
+    elseif type == "N"
+        prob = ODEProblem(nonlinear_model!, x0, (ti, tf), ops)
     else
         error("Invalid type")
     end
@@ -37,7 +39,7 @@ function integrate_model(ops::AbstractArray{<:AbstractArray{<:Real}}, x0::Array{
 end
 
 
-function generate_data(datasetting::DataSetting, ops::LnL.operators)
+function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Function})
     X = []
     Xdot = []
     lb, ub = datasetting.x0_bnds
@@ -51,6 +53,8 @@ function generate_data(datasetting::DataSetting, ops::LnL.operators)
             model_params = [ops.A, ops.E]
         elseif datasetting.model_type == "QC"
             model_params = [ops.A, ops.F, ops.E]
+        elseif datasetting.model_type == "N"
+            model_params = ops
         else
             error("Invalid model type")
         end

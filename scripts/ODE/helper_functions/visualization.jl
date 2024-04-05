@@ -43,10 +43,18 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     # Plot the Lyapunov function ellipse
     α = range(0, 2π, length=1000)
     Λ, V = eigen(P)
-    θ = acos(dot(V[:,1], [1,0]) / (norm(V[:,1])))
-    xα = (α) -> sqrt(c_star/Λ[1])*cos(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*sin(θ)*sin.(α)
-    yα = (α) -> -sqrt(c_star/Λ[1])*sin(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*cos(θ)*sin.(α)
-    lines!(ax2, xα(α), yα(α), label="", color=:black, linewidth=2)
+    a = sqrt(c_star/Λ[1])
+    b = sqrt(c_star/Λ[2])
+    M(u) = [a*cos(u), b*sin(u)]    # ellipse
+    RM(u) = V * M.(u)      # rotated ellipsoid
+    xyα = reduce(hcat, RM.(α))
+    lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=2)
+
+    # __old__ way to plot ellipse
+    # θ = acos(dot(V[:,1], [1,0]) / (norm(V[:,1])))
+    # xα = (α) -> sqrt(c_star/Λ[1])*cos(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*sin(θ)*sin.(α)
+    # yα = (α) -> -sqrt(c_star/Λ[1])*sin(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*cos(θ)*sin.(α)
+    # lines!(ax2, xα(α), yα(α), label="", color=:black, linewidth=2)
 
     # Plot the Minimal DoA with single radius
     xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
@@ -54,9 +62,9 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     lines!(ax2, xβ(α), yβ(α), label="", color=:blue, linestyle=:dash, linewidth=3)
 
     # Vector field of state trajectories
-    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : (
-        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : 
-        Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) )
+    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
+        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
+        (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
 
@@ -334,6 +342,81 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
     end
     return ρ_est, fig
 end
+
+
+# Function to verify the actual domain of attraction using Monte-Carlo sampling for nonpolynomial nonlinear model
+function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
+    # Initialize the plot
+    fig = Figure(size=(1000,600), fontsize=20)
+    ax = Axis(fig[1:3,1:3],
+        xlabel=L"x_1",
+        ylabel=L"x_2",
+        xlabelsize=25,
+        ylabelsize=25,
+        limits=(domain..., domain...),
+        aspect=1
+    )
+    colsize!(fig.layout, 1, Aspect(1, 1.0))
+
+    ops, ti, tf, dt, type = integration_params
+    ρ_est = Inf  # initialize the estimated DoA
+    for _ in 1:max_iter
+        lb, ub = domain
+        x0 = (ub .- lb) .* rand(dim) .+ lb
+        data, _, _ = integrate_model(ops, x0, ti, tf, dt, type, dim)
+        δ = norm(data[:,1], 2)
+        ϵ = maximum(norm.(eachcol(data), 2))
+        η = ϵ / δ
+
+        # Plot the sample
+        if η <= M
+            scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0)
+        else
+            scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0)
+
+            # Update the estimated DoA
+            if ρ_est > δ
+                ρ_est = δ
+            end
+        end
+    end
+    px = ρ_est * cos.(range(0, 2π, length=1000))
+    py = ρ_est * sin.(range(0, 2π, length=1000))
+    lines!(ax, px, py, color=:black, linestyle=:solid, linewidth=3, label="")
+    px = ρ_nonint * cos.(range(0, 2π, length=1000))
+    py = ρ_nonint * sin.(range(0, 2π, length=1000))
+    lines!(ax, px, py, color=:orange, linestyle=:dash, linewidth=3, label="")
+
+    # Legend 
+    elem1 = MarkerElement(color=:green3, markersize=10, marker=:circle, strokewidth=0)
+    elem2 = MarkerElement(color=:red, markersize=10, marker=:circle, strokewidth=0)
+    elem3 = LineElement(color=:black, linestyle=:solid, linewidth=3)
+    elem5 = LineElement(color=:orange, linestyle=:dash, linewidth=3)
+    if M != 1
+        Legend(fig[2,4:5],
+            [elem1, elem2, elem3, elem5], 
+            [
+                L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
+                L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
+                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
+                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+            ], rowgap = 8
+        )
+    else
+        Legend(fig[2,4:5],
+            [elem1, elem2, elem3, elem5], 
+            [
+                L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
+                L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
+                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
+                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+            ], rowgap = 8
+        )
+    end
+    return ρ_est, fig
+end
+
+
 
 function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; 
                         M=1, dim=3, animate=false, show_samples_3d=false, every_k_loop_sample_2d=4)
