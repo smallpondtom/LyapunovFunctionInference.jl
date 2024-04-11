@@ -47,7 +47,7 @@ f = TwoMachinePowerSystem()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=20,              # number of initial conditions
-    ti=0.0, tf=10.0,        # initial and final time
+    ti=0.0, tf=20.0,        # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
     x0_bnds=(-1.0, 1.0),    # initial condition bounds
@@ -64,9 +64,30 @@ end
 
 ## Save the data
 if SAVEDATA
-    writedlm("data/two_machine_power_sys/X.csv", X, ",")
-    writedlm("data/two_machine_power_sys/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/two_machine_power_sys/X.csv", X, ",")
+    writedlm("scripts/ODE/data/two_machine_power_sys/Xdot.csv", Xdot, ",")
 end
+
+
+## Plot the data
+fig1 = Figure()
+ax = Axis(fig1[1, 1])
+tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS]
+lines!(ax, tspan, X[1,1:length(tspan)], color=:blue, linewidth=5)
+lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=5)
+hidedecorations!(ax)
+hidespines!(ax, :t, :r)
+display(fig1)
+save("scripts/ODE/plot/two_machine_power_sys/data.pdf", fig1)
+
+# Phase portrait
+fig1 = Figure()
+ax = Axis(fig1[1, 1])
+lines!(ax, X[1,1:length(tspan)], X[2,1:length(tspan)], linewidth=5)
+hidedecorations!(ax)
+hidespines!(ax, :t, :r)
+display(fig1)
+save("scripts/ODE/plot/two_machine_power_sys/phase_portrait.pdf", fig1)
 
 
 ## Compute the Lyapunov function using Non-Intrusive LyapInf
@@ -122,7 +143,7 @@ display(fig13)
 
 ## Save the figures
 if SAVEFIG
-    save("plot/two_machine_power_sys/nonintrusive.png", fig12)
-    save("plot/two_machine_power_sys/verify.png", fig13)
+    save("scripts/ODE/plot/two_machine_power_sys/nonintrusive.png", fig12)
+    save("scripts/ODE/plot/two_machine_power_sys/verify.png", fig13)
 end
 

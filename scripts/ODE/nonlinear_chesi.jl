@@ -64,9 +64,20 @@ end
 
 ## Save the data
 if SAVEDATA
-    writedlm("data/nonlinear_chesi/X.csv", X, ",")
-    writedlm("data/nonlinear_chesi/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/nonlinear_chesi/X.csv", X, ",")
+    writedlm("scripts/ODE/data/nonlinear_chesi/Xdot.csv", Xdot, ",")
 end
+
+## Plot the data
+fig1 = Figure()
+ax = Axis(fig1[1, 1])
+tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS]
+lines!(ax, tspan, X[1,1:length(tspan)], color=:blue, linewidth=2)
+lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=2)
+hidedecorations!(ax)
+hidespines!(ax, :t, :r)
+display(fig1)
+save("scripts/ODE/plot/nonlinear_chesi/data.png", fig1)
 
 
 ## Compute the Lyapunov function using Non-Intrusive LyapInf
@@ -122,8 +133,8 @@ display(fig13)
 
 ## Save the figures
 if SAVEFIG
-    save("plot/nonlinear_chesi/nonintrusive.png", fig12)
-    save("plot/nonlinear_chesi/verify.png", fig13)
+    save("scripts/ODE/plot/nonlinear_chesi/nonintrusive.png", fig12)
+    save("scripts/ODE/plot/nonlinear_chesi/verify.png", fig13)
 end
 
 
