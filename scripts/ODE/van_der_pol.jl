@@ -6,7 +6,7 @@ Van der Pol oscillator Model
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm
+using DelimitedFiles: writedlm, readdlm
 using Kronecker
 using LinearAlgebra
 import Parameters: @with_kw
@@ -36,8 +36,9 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
-SAVEDATA = false
-SAVEFIG = false
+SAVEFIG = true
+IMPORTDATA = true  # To reproduce the results in paper, set this to true
+SAVEDATA = IMPORTDATA ? false : true
 
 
 ########
@@ -53,12 +54,17 @@ datasetting = DataSetting(
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="C"          # model type
 )
-X, Xdot = generate_data(datasetting, ops)  # Generate the data
+if IMPORTDATA
+    global X = readdlm("scripts/ODE/data/van_der_pol/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/van_der_pol/Xdot.csv", ',')
+else
+    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+end
 
 ## Save the data
 if SAVEDATA
-    writedlm("data/van_der_pol/X.txt", X)
-    writedlm("data/van_der_pol/Xdot.txt", Xdot)
+    writedlm("scripts/ODE/data/van_der_pol/X.txt", X)
+    writedlm("scripts/ODE/data/van_der_pol/Xdot.txt", Xdot)
 end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
@@ -162,11 +168,18 @@ display(fig25)
 )
 display(fig26)
 
+## Plot both LyapInf and NI-LyapInf on the same figure
+fig27 = plot_both_doa_results(
+    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3); 
+    heatmap_lb=-0.2, meshsize=1e-2, dims="C"
+)
+display(fig27)
 
 ## Save the figures
 if SAVEFIG
-    save("plot/van_der_pol/intrusive.png", fig22)
-    save("plot/van_der_pol/nonintrusive.png", fig24)
-    save("plot/van_der_pol/comparison.png", fig25)
-    save("plot/van_der_pol/verify.png", fig26)
+    save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
+    save("scripts/ODE/plot/van_der_pol/nonintrusive.png", fig24)
+    save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
+    save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
+    save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
 end

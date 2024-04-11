@@ -5,7 +5,7 @@ A stable 3D model
 ##############
 ## Packages
 ##############
-using DelimitedFiles: writedlm
+using DelimitedFiles: writedlm, readdlm
 using GLMakie 
 using Kronecker
 using LinearAlgebra
@@ -36,8 +36,9 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
-SAVEDATA = false
-SAVEFIG = false
+SAVEFIG = true
+IMPORTDATA = true  # To reproduce the results in paper, set this to true
+SAVEDATA = IMPORTDATA ? false : true
 
 
 
@@ -47,19 +48,24 @@ SAVEFIG = false
 ops = Stable3D()  # Get the operators
 datasetting = DataSetting(
     N=3,                    # dimension
-    num_ic=10,              # number of initial conditions
+    num_ic=20,              # number of initial conditions
     ti=0.0, tf=10.0,         # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
-    x0_bnds=(-2.0, 2.0),    # initial condition bounds
+    x0_bnds=(-0.5, 0.5),    # initial condition bounds
     model_type="QC"         # model type
 )
-X, Xdot = generate_data(datasetting, ops)  # Generate the data
+if IMPORTDATA
+    global X = readdlm("scripts/ODE/data/stable3D/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/stable3D/Xdot.csv", ',')
+else
+    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+end
 
 ## Save the data
 if SAVEDATA
-    writedlm("data/stable3D/X.csv", X, ",")
-    writedlm("data/stable3D/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/stable3D/X.csv", X, ",")
+    writedlm("scripts/ODE/data/stable3D/Xdot.csv", Xdot, ",")
 end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
@@ -159,16 +165,24 @@ display(GLMakie.Screen(), fig35)
 ρ_mc, fig35 = verify_doa_3D(
     ρ_star1, ρ_star2, ρ_est,
     ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    (-3.0,3.0), 5000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
-    every_k_loop_sample_2d=4
+    (-3.0,3.0), 8000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
+    every_k_loop_sample_2d=2
 )
 display(GLMakie.Screen(), fig35)
 
 
+## Plot both LyapInf and NI-LyapInf on the same figure
+fig36 = plot_both_doa_results_3D(
+    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3), (-3,3); 
+    meshsize=1e-2, dims="QC", with_streamplot=false,
+)
+display(GLMakie.Screen(), fig36)
+
 ## Save the figures
 if SAVEFIG
-    save("plot/stable3D/intrusive.png", fig32)
-    save("plot/stable3D/nonintrusive.png", fig33)
-    save("plot/stable3D/comparison.png", fig34)
-    save("plot/stable3D/verify.png", fig35)
+    save("scripts/ODE/plot/stable3D/intrusive.png", fig32)
+    save("scripts/ODE/plot/stable3D/nonintrusive.png", fig33)
+    save("scripts/ODE/plot/stable3D/comparison.png", fig34)
+    save("scripts/ODE/plot/stable3D/verify.png", fig35)
+    save("scripts/ODE/plot/stable3D/intrusive_and_nonintrusive.png", fig36)
 end

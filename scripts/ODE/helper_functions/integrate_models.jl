@@ -65,9 +65,11 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Funct
         )
 
         if retcode in (:Unstable, :Terminated, :Failure)
+            @info "Possible unstable trajectory. Retrying..."
             continue
         elseif retcode == :Success
             ct += 1
+            @info "Success for IC $ct"
         else
             error("Invalid retcode: $retcode")
         end

@@ -15,13 +15,13 @@ end
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true)
-    fig2 = Figure(size=(800,800), fontsize=20)
+    fig2 = Figure(size=(900,900), fontsize=35)
     ax2 = Axis(fig2[1,1],
         title=ax2title,
         xlabel=L"x_1",
         ylabel=L"x_2",
-        xlabelsize=25,
-        ylabelsize=25,
+        xlabelsize=35,
+        ylabelsize=35,
         aspect=DataAspect()
     )
     # Heatmap to show area where Vdot <= 0
@@ -33,7 +33,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     data = [Vdot([x,y]) for x=xpoints, y=ypoints]
     hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
     Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
-    rowsize!(fig2.layout, 1, ax2.scene.px_area[].widths[2])
+    rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
 
     # Scatter plot of Monte Carlo samples
     if with_samples
@@ -48,7 +48,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     M(u) = [a*cos(u), b*sin(u)]    # ellipse
     RM(u) = V * M.(u)      # rotated ellipsoid
     xyα = reduce(hcat, RM.(α))
-    lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=2)
+    l1 = lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=5)
 
     # __old__ way to plot ellipse
     # θ = acos(dot(V[:,1], [1,0]) / (norm(V[:,1])))
@@ -59,7 +59,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     # Plot the Minimal DoA with single radius
     xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
     yβ = (β) -> sqrt(c_star/maximum(Λ))*sin.(β)
-    lines!(ax2, xβ(α), yβ(α), label="", color=:blue, linestyle=:dash, linewidth=3)
+    l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=5)
 
     # Vector field of state trajectories
     f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
@@ -67,9 +67,104 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
+    Legend(fig2[2,:], [l1, l2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+            orientation=:horizontal, tellwidth=true, tellheight=true,
+            framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
 
     return fig2
 end
+
+
+function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange;
+         heatmap_lb=-100, meshsize=1e-3, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q")
+    fig = Figure(size=(1800,1000))
+
+    # LyapInf
+    ax1 = Axis(fig[1,1],
+        title=ax1title,
+        xlabel=L"x_1",
+        ylabel=L"x_2",
+        xlabelsize=38,
+        ylabelsize=38,
+        titlesize=38,
+        xticklabelsize=32,
+        yticklabelsize=32,
+        aspect=DataAspect()
+    )
+    # Heatmap to show area where Vdot <= 0
+    xi, xf = xrange[1], xrange[2]
+    yi, yf = yrange[1], yrange[2]
+    xpoints = xi:meshsize:xf
+    ypoints = yi:meshsize:yf
+
+    data = [Vdot1([x,y]) for x=xpoints, y=ypoints]
+    hm = heatmap!(ax1, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+    rowsize!(fig.layout, 1, ax1.scene.viewport[].widths[2])
+
+
+    # Plot the Lyapunov function ellipse
+    α = range(0, 2π, length=1000)
+    Λ, V = eigen(P1)
+    a = sqrt(c_star1/Λ[1])
+    b = sqrt(c_star1/Λ[2])
+    M = (u) -> [a*cos(u), b*sin(u)]    # ellipse
+    RM = (u) -> V * M.(u)      # rotated ellipsoid
+    xyα = reduce(hcat, RM.(α))
+    lines!(ax1, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=6)
+
+    # Plot the Minimal DoA with single radius
+    xβ = (β) -> sqrt(c_star1/maximum(Λ))*cos.(β)
+    yβ = (β) -> sqrt(c_star1/maximum(Λ))*sin.(β)
+    lines!(ax1, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=6)
+
+    # Vector field of state trajectories
+    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
+        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
+        (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+    )
+    streamplot!(ax1, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
+
+    # NI-LyapInf
+    ax2 = Axis(fig[1,2],
+        title=ax2title,
+        xlabel=L"x_1",
+        xlabelsize=38,
+        ylabelsize=38,
+        titlesize=38,
+        xticklabelsize=32,
+        yticklabelsize=32,
+        aspect=DataAspect()
+    )
+
+    data = [Vdot2([x,y]) for x=xpoints, y=ypoints]
+    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+    Colorbar(fig[:, end+1], hm, label=L"\dot{V}(x) \leq 0", labelsize=38, ticklabelsize=32)
+    rowsize!(fig.layout, 1, ax2.scene.viewport[].widths[2])
+
+    # Plot the Lyapunov function ellipse
+    α = range(0, 2π, length=1000)
+    Λ, V = eigen(P2)
+    a = sqrt(c_star2/Λ[1])
+    b = sqrt(c_star2/Λ[2])
+    M = (u) -> [a*cos(u), b*sin(u)]    # ellipse
+    RM = (u) -> V * M.(u)      # rotated ellipsoid
+    xyα = reduce(hcat, RM.(α))
+    line1 = lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=6)
+
+    # Plot the Minimal DoA with single radius
+    xβ = (β) -> sqrt(c_star2/maximum(Λ))*cos.(β)
+    yβ = (β) -> sqrt(c_star2/maximum(Λ))*sin.(β)
+    line2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=6)
+    streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
+
+    Legend(fig[2,:], [line1, line2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+            orientation=:horizontal, tellwidth=true, tellheight=true,
+            framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
+
+    return fig
+end
+
+
 
 # Plot the DoA results for 3D
 function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zrange;
@@ -159,6 +254,110 @@ function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zra
 end
 
 
+# Plot the DoA results for 3D
+function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange, zrange;
+         meshsize=1e-2, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q", with_streamplot=true)
+    fig = Figure(size=(1900,800))
+
+    # LyapInf
+    ax1 = Axis3(fig[1,1],
+        title=ax1title,
+        xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        xlabelsize=35, ylabelsize=35, zlabelsize=35,
+        xticklabelsize=30, yticklabelsize=30, zticklabelsize=30,
+        limits=(xrange..., yrange..., zrange...),
+        perspectiveness=0.2, azimuth=0.8π, elevation=0.05π, 
+        titlesize=40, titlegap=0.0,
+        aspect=(1,1,1)
+    )
+    # Heatmap to show area where Vdot <= 0
+    xi, xf = xrange[1], xrange[2]
+    yi, yf = yrange[1], yrange[2]
+    zi, zf = zrange[1], zrange[2]
+    xpoints = xi:meshsize:xf
+    ypoints = yi:meshsize:yf
+    zpoints = zi:meshsize:zf
+
+    data = [Vdot1([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
+    data = data .* (data .>= 0)
+    volume!(ax1, xpoints, ypoints, zpoints, data, 
+        algorithm=:iso, isorange=0.5, colormap=:hsv,
+        colorrange=(0,0.01)
+    )
+
+    # Plot the Lyapunov function ellipse
+    Λ, V = eigen(P1)
+    a = sqrt(c_star1/Λ[1])
+    b = sqrt(c_star1/Λ[2])
+    c = sqrt(c_star1/Λ[3])
+    M = (u,v) -> [a*cos(u)*sin(v), b*sin(u)*sin(v), c*cos(v)]    # ellipsoid
+    RM = (u,v) -> V * M(u,v)      # rotated ellipsoid
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
+    wireframe!(ax1, xs, ys, zs)
+
+    # Plot the Minimal DoA with single radius
+    a = maximum(Λ)
+    a = sqrt(c_star1/a)
+    mesh!(ax1, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5)
+
+
+    # NI-LyapInf
+    ax2 = Axis3(fig[1,2],
+        title=ax2title,
+        xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        xlabelsize=35, ylabelsize=35, zlabelsize=35,
+        xticklabelsize=30, yticklabelsize=30, zticklabelsize=30,
+        limits=(xrange..., yrange..., zrange...),
+        perspectiveness=0.2, azimuth=0.8π, elevation=0.05π, 
+        titlesize=40, titlegap=-1.0,
+        aspect=(1,1,1)
+    )
+
+    data = [Vdot2([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
+    data = data .* (data .>= 0)
+    volume!(ax2, xpoints, ypoints, zpoints, data, 
+        algorithm=:iso, isorange=0.5, colormap=:hsv,
+        colorrange=(0,0.01)
+    )
+
+    # Plot the Lyapunov function ellipse
+    Λ, V = eigen(P2)
+    a = sqrt(c_star2/Λ[1])
+    b = sqrt(c_star2/Λ[2])
+    c = sqrt(c_star2/Λ[3])
+    M = (u,v) -> [a*cos(u)*sin(v), b*sin(u)*sin(v), c*cos(v)]    # ellipsoid
+    RM = (u,v) -> V * M(u,v)      # rotated ellipsoid
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
+    wireframe!(ax2, xs, ys, zs)
+
+    # Plot the Minimal DoA with single radius
+    a = maximum(Λ)
+    a = sqrt(c_star2/a)
+    mesh!(ax2, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5)
+
+    # Vector field of state trajectories
+    if with_streamplot
+        f(x) = dims == "Q" ? Point3f( (ops.A*x + ops.E*(x ⊘ x)) ) : (
+            (dims == "C") ? Point3f( (ops.A*x + ops.E*⊘(x,x,x)) ) : 
+            Point3f( (ops.A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) )
+        )
+        streamplot!(
+            ax1, f, xi..xf, yi..yf, zi..zf, arrow_size=0.08, colormap=:gray1,
+            gridsize=(9,9),
+        )
+        streamplot!(
+            ax2, f, xi..xf, yi..yf, zi..zf, arrow_size=0.08, colormap=:gray1,
+            gridsize=(9,9),
+        )
+    end
+
+    return fig
+end
+
+
+
 
 # Plot the DoA comparison for the intrusive and non-intrusive results 
 function plot_doa_comparison_results(A, F, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange, ρest; 
@@ -209,7 +408,7 @@ function plot_doa_comparison_results(A, F, c_star1, c_star2, P1, P2, Vdot1, Vdot
     # Plot the Minimal DoA with single radius
     xβ = (β) -> sqrt(c_star2/maximum(Λ))*cos.(β)
     yβ = (β) -> sqrt(c_star2/maximum(Λ))*sin.(β)
-    lines!(ax2, xβ(α), yβ(α), label="Non-Intrusive", color=:red, linestyle=:dash, linewidth=3)
+    lines!(ax2, xβ(α), yβ(α), label="Non-Intrusive", color=:red, linestyle=:dashdot, linewidth=3)
 
     # Plot the estimated stability radius
     xγ = (γ) -> ρest*cos.(γ)
@@ -262,12 +461,14 @@ end
 # Function to verify the actual domain of attraction using Monte-Carlo sampling
 function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; M=1, dim=2)
     # Initialize the plot
-    fig = Figure(size=(1000,600), fontsize=20)
+    fig = Figure(size=(1000,600))
     ax = Axis(fig[1:3,1:3],
         xlabel=L"x_1",
         ylabel=L"x_2",
-        xlabelsize=25,
-        ylabelsize=25,
+        xlabelsize=35,
+        ylabelsize=35,
+        xticklabelsize=30,
+        yticklabelsize=30,
         limits=(domain..., domain...),
         aspect=1
     )
@@ -285,9 +486,9 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
 
         # Plot the sample
         if η <= M
-            scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0)
+            scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.9)
         else
-            scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0)
+            scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0, alpha=0.9)
 
             # Update the estimated DoA
             if ρ_est > δ
@@ -297,35 +498,35 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
     end
     px = ρ_est * cos.(range(0, 2π, length=1000))
     py = ρ_est * sin.(range(0, 2π, length=1000))
-    lines!(ax, px, py, color=:black, linestyle=:solid, linewidth=3, label="")
+    lines!(ax, px, py, color=:black, linestyle=:solid, linewidth=4, label="")
     px = ρ_int * cos.(range(0, 2π, length=1000))
     py = ρ_int * sin.(range(0, 2π, length=1000))
-    lines!(ax, px, py, color=:blue3, linestyle=:dash, linewidth=3, label="")
+    lines!(ax, px, py, color=:blue3, linestyle=:dash, linewidth=4, label="")
     px = ρ_nonint * cos.(range(0, 2π, length=1000))
     py = ρ_nonint * sin.(range(0, 2π, length=1000))
-    lines!(ax, px, py, color=:orange, linestyle=:dash, linewidth=3, label="")
+    lines!(ax, px, py, color=:orange, linestyle=:dashdot, linewidth=4, label="")
     px = ρ_skp * cos.(range(0, 2π, length=1000))
     py = ρ_skp * sin.(range(0, 2π, length=1000))
-    lines!(ax, px, py, color=:red3, linestyle=:solid, linewidth=3, label="")
+    lines!(ax, px, py, color=:red3, linestyle=:solid, linewidth=4, label="")
 
     # Legend 
-    elem1 = MarkerElement(color=:green3, markersize=10, marker=:circle, strokewidth=0)
-    elem2 = MarkerElement(color=:red, markersize=10, marker=:circle, strokewidth=0)
+    elem1 = MarkerElement(color=:green3, markersize=15, marker=:circle, strokewidth=0)
+    elem2 = MarkerElement(color=:red, markersize=15, marker=:circle, strokewidth=0)
     elem3 = LineElement(color=:black, linestyle=:solid, linewidth=3)
     elem4 = LineElement(color=:blue3, linestyle=:dash, linewidth=3)
-    elem5 = LineElement(color=:orange, linestyle=:dash, linewidth=3)
+    elem5 = LineElement(color=:orange, linestyle=:dashdot, linewidth=3)
     elem6 = LineElement(color=:red3, linestyle=:solid, linewidth=3)
     if M != 1
         Legend(fig[2,4:5],
-            [elem1, elem2, elem3, elem4, elem5, elem6], 
+            [elem1, elem2, elem3, elem4, elem5, elem6],
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-                L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
-            ], rowgap = 8
+                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+            ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     else
         Legend(fig[2,4:5],
@@ -333,11 +534,11 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-                L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
-            ], rowgap = 8
+                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+            ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     end
     return ρ_est, fig
@@ -347,12 +548,14 @@ end
 # Function to verify the actual domain of attraction using Monte-Carlo sampling for nonpolynomial nonlinear model
 function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
     # Initialize the plot
-    fig = Figure(size=(1000,600), fontsize=20)
+    fig = Figure(size=(1000,600))
     ax = Axis(fig[1:3,1:3],
         xlabel=L"x_1",
         ylabel=L"x_2",
-        xlabelsize=25,
-        ylabelsize=25,
+        xlabelsize=35,
+        ylabelsize=35,
+        xticklabelsize=30,
+        yticklabelsize=30,
         limits=(domain..., domain...),
         aspect=1
     )
@@ -370,9 +573,9 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
 
         # Plot the sample
         if η <= M
-            scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0)
+            scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.9)
         else
-            scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0)
+            scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0, alpha=0.9)
 
             # Update the estimated DoA
             if ρ_est > δ
@@ -382,25 +585,25 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
     end
     px = ρ_est * cos.(range(0, 2π, length=1000))
     py = ρ_est * sin.(range(0, 2π, length=1000))
-    lines!(ax, px, py, color=:black, linestyle=:solid, linewidth=3, label="")
+    lines!(ax, px, py, color=:black, linestyle=:solid, linewidth=4, label="")
     px = ρ_nonint * cos.(range(0, 2π, length=1000))
     py = ρ_nonint * sin.(range(0, 2π, length=1000))
-    lines!(ax, px, py, color=:orange, linestyle=:dash, linewidth=3, label="")
+    lines!(ax, px, py, color=:orange, linestyle=:dashdot, linewidth=4, label="")
 
     # Legend 
-    elem1 = MarkerElement(color=:green3, markersize=10, marker=:circle, strokewidth=0)
-    elem2 = MarkerElement(color=:red, markersize=10, marker=:circle, strokewidth=0)
+    elem1 = MarkerElement(color=:green3, markersize=15, marker=:circle, strokewidth=0)
+    elem2 = MarkerElement(color=:red, markersize=15, marker=:circle, strokewidth=0)
     elem3 = LineElement(color=:black, linestyle=:solid, linewidth=3)
-    elem5 = LineElement(color=:orange, linestyle=:dash, linewidth=3)
+    elem5 = LineElement(color=:orange, linestyle=:dashdot, linewidth=3)
     if M != 1
         Legend(fig[2,4:5],
             [elem1, elem2, elem3, elem5], 
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-            ], rowgap = 8
+                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+            ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     else
         Legend(fig[2,4:5],
@@ -408,9 +611,9 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-            ], rowgap = 8
+                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+            ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     end
     return ρ_est, fig
@@ -421,7 +624,7 @@ end
 function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; 
                         M=1, dim=3, animate=false, show_samples_3d=false, every_k_loop_sample_2d=4)
     # Initialize the plot
-    fig = Figure(size=(1050,900), fontsize=22)
+    fig = Figure(size=(1050,1000), fontsize=22)
     ax11 = Axis(fig[1:2,6:7],
         xlabel=L"x_1", ylabel=L"x_2",
         xlabelsize=25, ylabelsize=25,
@@ -563,31 +766,31 @@ function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, ma
             labels = [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-                L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
+                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
             ]
         else
             labels = [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-                L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-                L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
+                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
             ]
         end
     else
         elements = [elem3, elem4, elem5, elem6]
         labels = [
-            L"MC Estimate DoA: %$(round(ρ_est,digits=4)) $$",
-            L"Intrusive LyapInf DoA: %$(round(ρ_int,digits=4)) $$",
-            L"Non-Intrusive LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-            L"SKP DoA: %$(round(ρ_skp,digits=4)) $$"
+            L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
+            L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
+            L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+            L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
         ]
     end
-    Legend(fig[1:2,1:5], elements, labels, rowgap = 8)
+    Legend(fig[1:2,1:5], elements, labels, L"Stability Radii $$", rowgap = 8, titlesize=28, labelsize=25)
 
     if animate
         start_angle = 0.8π

@@ -6,7 +6,7 @@ Two machine power system model
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm
+using DelimitedFiles: writedlm, readdlm
 using Kronecker
 using LinearAlgebra
 import Parameters: @with_kw
@@ -36,8 +36,9 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
-SAVEDATA = false
-SAVEFIG = false
+SAVEFIG = true
+IMPORTDATA = true  # To reproduce the results in paper, set this to true
+SAVEDATA = IMPORTDATA ? false : true
 
 
 ########
@@ -53,13 +54,18 @@ datasetting = DataSetting(
     x0_bnds=(-1.0, 1.0),    # initial condition bounds
     model_type="N"          # model type
 )
-while true
-    global X, Xdot = try
-        generate_data(datasetting, f)  # Generate the data
-    catch 
-        continue
+if IMPORTDATA
+    global X = readdlm("scripts/ODE/data/two_machine_power_sys/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/two_machine_power_sys/Xdot.csv", ',')
+else
+    while true
+        global X, Xdot = try
+            generate_data(datasetting, f)  # Generate the data
+        catch 
+            continue
+        end
+        break
     end
-    break
 end
 
 ## Save the data
@@ -125,7 +131,7 @@ println("ρ_star = ", ρ_star2)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
-    heatmap_lb=-0.2, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA",
+    heatmap_lb=-0.1, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false, dims="N"
 )
 display(fig11)
@@ -136,9 +142,10 @@ display(fig12)
 ρ_mc, fig13 = verify_doa(
     ρ_star2,
     (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
-    (-3,3), 5000; M=1.0, dim=datasetting.N
+    (-3,3), 5000; M=1.1, dim=datasetting.N
 )
 display(fig13)
+
 
 
 ## Save the figures

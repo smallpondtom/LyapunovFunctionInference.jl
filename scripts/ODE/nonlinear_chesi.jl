@@ -36,8 +36,9 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
-SAVEDATA = false
-SAVEFIG = false
+SAVEFIG = true
+IMPORTDATA = false  # To reproduce the results in paper, set this to true
+SAVEDATA = IMPORTDATA ? false : true
 
 
 ########
@@ -53,13 +54,18 @@ datasetting = DataSetting(
     x0_bnds=(-3.0, 2.0),    # initial condition bounds
     model_type="N"          # model type
 )
-while true
-    global X, Xdot = try
-        generate_data(datasetting, f)  # Generate the data
-    catch 
-        continue
+if IMPORTDATA
+    global X = readdlm("scripts/ODE/data/nonlinear_chesi/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/nonlinear_chesi/Xdot.csv", ',')
+else
+    while true
+        global X, Xdot = try
+            generate_data(datasetting, f)  # Generate the data
+        catch 
+            continue
+        end
+        break
     end
-    break
 end
 
 ## Save the data
@@ -115,7 +121,7 @@ println("ρ_star = ", ρ_star2)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
-    heatmap_lb=-1e-1, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA",
+    heatmap_lb=-1e-1, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false, dims="N"
 )
 display(fig11)
@@ -136,5 +142,3 @@ if SAVEFIG
     save("scripts/ODE/plot/nonlinear_chesi/nonintrusive.png", fig12)
     save("scripts/ODE/plot/nonlinear_chesi/verify.png", fig13)
 end
-
-

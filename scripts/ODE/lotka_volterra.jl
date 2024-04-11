@@ -6,7 +6,7 @@ Lotka-Volterra Predator-Prey Model
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm
+using DelimitedFiles: writedlm, readdlm
 using Kronecker
 using LinearAlgebra
 import Parameters: @with_kw
@@ -36,8 +36,9 @@ include("helper_functions/visualization.jl")
 ## CONSTS
 ##########
 SAMPLE = true
-SAVEDATA = false
-SAVEFIG = false
+SAVEFIG = true
+IMPORTDATA = true  # To reproduce the results in paper, set this to true
+SAVEDATA = IMPORTDATA ? false : true
 
 
 ########
@@ -53,12 +54,17 @@ datasetting = DataSetting(
     x0_bnds=(-2.0, 2.0),    # initial condition bounds
     model_type="Q"          # model type
 )
-X, Xdot = generate_data(datasetting, ops)  # Generate the data
+if IMPORTDATA
+    global X = readdlm("./scripts/ODE/data/lotka_volterra/X.csv", ',')
+    global Xdot = readdlm("./scripts/ODE/data/lotka_volterra/Xdot.csv", ',')
+else
+    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+end
 
 ## Save the data
 if SAVEDATA
-    writedlm("data/lotka_volterra/X.csv", X, ",")
-    writedlm("data/lotka_volterra/Xdot.csv", Xdot, ",")
+    writedlm("./scripts/ODE/data/lotka_volterra/X.csv", X, ",")
+    writedlm("./scripts/ODE/data/lotka_volterra/Xdot.csv", Xdot, ",")
 end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
@@ -107,7 +113,7 @@ println("ρ_star = ", ρ_star1)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     ops, c_star1, x_sample, P1[1:2,1:2], Vdot1, (-5,5), (-5,5);
-    heatmap_lb=-5, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA",
+    heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf",
     with_samples=false
 )
 display(fig11)
@@ -150,7 +156,7 @@ println("ρ_star = ", ρ_star2)
 fig13 = plot_cstar_convergence(c_all)
 fig14 = plot_doa_results(
     ops, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-5,5), (-5,5);
-    heatmap_lb=-5, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA",
+    heatmap_lb=-5, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false
 )
 display(fig13)
@@ -171,11 +177,18 @@ display(fig15)
 )
 display(fig16)
 
+## Plot both LyapInf and NI-LyapInf on the same figure
+fig17 = plot_both_doa_results(
+    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5); 
+    heatmap_lb=-5, meshsize=1e-2,
+)
+display(fig17)
 
 ## Save the figures
 if SAVEFIG
-    save("plot/lotka_volterra/intrusive.png", fig12)
-    save("plot/lotka_volterra/nonintrusive.png", fig14)
-    save("plot/lotka_volterra/comparison.png", fig15)
-    save("plot/lotka_volterra/verify.png", fig16)
+    save("scripts/ODE/plot/lotka_volterra/intrusive.png", fig12)
+    save("scripts/ODE/plot/lotka_volterra/nonintrusive.png", fig14)
+    save("scripts/ODE/plot/lotka_volterra/comparison.png", fig15)
+    save("scripts/ODE/plot/lotka_volterra/verify.pdf", fig16)
+    save("scripts/ODE/plot/lotka_volterra/intrusive_and_nonintrusive.png", fig17)
 end
