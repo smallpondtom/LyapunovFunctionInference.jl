@@ -192,10 +192,10 @@ convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-3,3), (-3,3);
 
 ## Save the figures
 if SAVEFIG
-    # save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
-    # save("scripts/ODE/plot/van_der_pol/nonintrusive.png", fig24)
-    # save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
-    # save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
-    # save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
+    save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
+    save("scripts/ODE/plot/van_der_pol/nonintrusive.png", fig24)
+    save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
+    save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
+    save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
     save("scripts/ODE/plot/van_der_pol/RoA_unadjusted.png", fig28)
 end
