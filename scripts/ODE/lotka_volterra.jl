@@ -184,6 +184,14 @@ fig17 = plot_both_doa_results(
 )
 display(fig17)
 
+
+## Plot both LyapInf and NI-LyapInf with unadjusted surface level
+fig18 = plot_both_doa_results(
+    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-10,10), (-10,10); 
+    heatmap_lb=-50, meshsize=1e-2, with_unadjusted_level=true
+)
+display(fig18)
+
 ## Save the figures
 if SAVEFIG
     save("scripts/ODE/plot/lotka_volterra/intrusive.png", fig12)
@@ -191,4 +199,5 @@ if SAVEFIG
     save("scripts/ODE/plot/lotka_volterra/comparison.png", fig15)
     save("scripts/ODE/plot/lotka_volterra/verify.pdf", fig16)
     save("scripts/ODE/plot/lotka_volterra/intrusive_and_nonintrusive.png", fig17)
+    save("scripts/ODE/plot/lotka_volterra/RoA_unadjusted.png", fig18)
 end

@@ -175,11 +175,20 @@ fig27 = plot_both_doa_results(
 )
 display(fig27)
 
+
+## Plot both LyapInf and NI-LyapInf with unadjusted surface level
+fig28 = plot_both_doa_results(
+    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-21,21), (-21,21); 
+    heatmap_lb=-500, meshsize=1e-2, dims="C", with_unadjusted_level=true
+)
+display(fig28)
+
 ## Save the figures
 if SAVEFIG
-    save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
-    save("scripts/ODE/plot/van_der_pol/nonintrusive.png", fig24)
-    save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
-    save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
-    save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
+    # save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
+    # save("scripts/ODE/plot/van_der_pol/nonintrusive.png", fig24)
+    # save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
+    # save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
+    # save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
+    save("scripts/ODE/plot/van_der_pol/RoA_unadjusted.png", fig28)
 end

@@ -76,7 +76,8 @@ end
 
 
 function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange;
-         heatmap_lb=-100, meshsize=1e-3, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q")
+         heatmap_lb=-100, meshsize=1e-3, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q",
+         with_unadjusted_level=false)
     fig = Figure(size=(1800,1000))
 
     # LyapInf
@@ -107,10 +108,18 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     Λ, V = eigen(P1)
     a = sqrt(c_star1/Λ[1])
     b = sqrt(c_star1/Λ[2])
-    M = (u) -> [a*cos(u), b*sin(u)]    # ellipse
-    RM = (u) -> V * M.(u)      # rotated ellipsoid
-    xyα = reduce(hcat, RM.(α))
+    M = (u,a,b) -> [a*cos(u), b*sin(u)]    # ellipse
+    RM = (u,a,b) -> V * M.(u,a,b)      # rotated ellipsoid
+    xyα = reduce(hcat, RM.(α,a,b))
     lines!(ax1, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=6)
+
+    if with_unadjusted_level
+        # Plot the unadjusted RoA
+        a = sqrt(1/Λ[1])
+        b = sqrt(1/Λ[2])
+        xyα = reduce(hcat, RM.(α,a,b))
+        lines!(ax1, xyα[1,:], xyα[2,:], label="", color=:fuchsia, linewidth=6)
+    end
 
     # Plot the Minimal DoA with single radius
     xβ = (β) -> sqrt(c_star1/maximum(Λ))*cos.(β)
@@ -146,10 +155,18 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     Λ, V = eigen(P2)
     a = sqrt(c_star2/Λ[1])
     b = sqrt(c_star2/Λ[2])
-    M = (u) -> [a*cos(u), b*sin(u)]    # ellipse
-    RM = (u) -> V * M.(u)      # rotated ellipsoid
-    xyα = reduce(hcat, RM.(α))
+    M = (u,a,b) -> [a*cos(u), b*sin(u)]    # ellipse
+    RM = (u,a,b) -> V * M.(u,a,b)      # rotated ellipsoid
+    xyα = reduce(hcat, RM.(α,a,b))
     line1 = lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=6)
+
+    if with_unadjusted_level
+        # Plot the unadjusted RoA
+        a = sqrt(1/Λ[1])
+        b = sqrt(1/Λ[2])
+        xyα = reduce(hcat, RM.(α,a,b))
+        line3 = lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:fuchsia, linewidth=6)
+    end
 
     # Plot the Minimal DoA with single radius
     xβ = (β) -> sqrt(c_star2/maximum(Λ))*cos.(β)
@@ -157,9 +174,15 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     line2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=6)
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
 
-    Legend(fig[2,:], [line1, line2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
-            orientation=:horizontal, tellwidth=true, tellheight=true,
-            framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
+    if with_unadjusted_level
+        Legend(fig[2,:], [line1, line2, line3], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}", L"\mathcal{R}_{1}"],
+                orientation=:horizontal, tellwidth=true, tellheight=true,
+                framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
+    else
+        Legend(fig[2,:], [line1, line2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+                orientation=:horizontal, tellwidth=true, tellheight=true,
+                framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
+    end
 
     return fig
 end
