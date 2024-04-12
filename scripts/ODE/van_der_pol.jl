@@ -183,6 +183,13 @@ fig28 = plot_both_doa_results(
 )
 display(fig28)
 
+## Convergence animation
+indices = vcat(1:100, 101:2:200, 201:5:400, 401:100:10000, 10001:1000:length(c_all))
+convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-3,3), (-3,3); 
+    heatmap_lb=-0.2, meshsize=1e-2, ax2title="LyapInf", dims="C",
+    anim_fname="scripts/ODE/plot/van_der_pol/level_convergence.mp4")
+
+
 ## Save the figures
 if SAVEFIG
     # save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)

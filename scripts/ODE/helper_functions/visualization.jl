@@ -12,6 +12,100 @@ function plot_cstar_convergence(c_all)
 end
 
 
+function convergence_animation(ops, c_all, indices, x_sample, P, Vdot, xrange, yrange;
+         heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
+         with_samples=true, anim_fname="convergence.gif")
+    N = length(indices)
+
+    fig = Figure(size=(1100, 600), fontsize=20)
+
+    # Level Convergence
+    ax1 = Axis(fig[1,1],
+        title="Level Surface Convergence",
+        ylabel=L"c_*",
+        xlabel="Sample Number",
+        # xticks=0:(length(c_all)÷4):length(c_all),
+    )
+    # Observables
+    traj = Observable(Point2f[[indices[1],c_all[indices[1]]], [indices[2],c_all[indices[2]]]])
+    c = Observable(Point2f(indices[1], c_all[indices[1]]))
+    scatter!(ax1, c)
+    lines!(ax1, traj)
+
+    # RoA convergence
+    ax2 = Axis(fig[1,2],
+        title=ax2title,
+        xlabel=L"x_1",
+        ylabel=L"x_2",
+        xlabelsize=35,
+        ylabelsize=35,
+        limits=(xrange..., yrange...),
+        aspect=DataAspect()
+    )
+    # Heatmap to show area where Vdot <= 0
+    xi, xf = xrange[1], xrange[2]
+    yi, yf = yrange[1], yrange[2]
+    xpoints = xi:meshsize:xf
+    ypoints = yi:meshsize:yf
+
+    data = [Vdot([x,y]) for x=xpoints, y=ypoints]
+    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+    Colorbar(fig[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
+    rowsize!(fig.layout, 1, ax2.scene.viewport[].widths[2])
+
+    # Scatter plot of Monte Carlo samples
+    samples = Observable(Point2f(x_sample[1,1], x_sample[2,1]))
+    scatter!(ax2, samples)
+
+    # Plot the Lyapunov function ellipse
+    α = range(0, 2π, length=1000)
+    Λ, V = eigen(P)
+    a = sqrt(c_all[1]/Λ[1])
+    b = sqrt(c_all[1]/Λ[2])
+    M = (u,a,b) -> [a*cos(u), b*sin(u)]    # ellipse
+    RM = (u,a,b) -> V * M.(u,a,b)      # rotated ellipsoid
+    xyα = reduce(hcat, RM.(α,a,b))
+    ellipse = Observable(Point2f[[xyα[1,i], xyα[2,i]] for i in 1:length(α)])
+    l1 = lines!(ax2, ellipse, label="", color=:black, linewidth=5)
+
+    # Plot the Minimal DoA with single radius
+    xβ = (c,β) -> sqrt(c/maximum(Λ))*cos.(β)
+    yβ = (c,β) -> sqrt(c/maximum(Λ))*sin.(β)
+    circle = Observable(Point2f[[xβ(c_all[1],αi), yβ(c_all[1],αi)] for αi in α])
+    l2 = lines!(ax2, circle, label="", color=:red, linestyle=:dash, linewidth=5)
+
+    # Vector field of state trajectories
+    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
+        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
+        (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+    )
+    streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
+    Legend(fig[2,:], [l1, l2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+            orientation=:horizontal, tellwidth=true, tellheight=true,
+            framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
+
+    record(fig, anim_fname, 1:N, ) do i
+        idx = indices[i]
+        ci = c_all[idx]
+        # ax1
+        push!(traj[], [idx, ci])
+        c[] = (idx, ci)
+        autolimits!(ax1)
+        traj[] = traj[]
+
+        # ax2
+        samples[] = Point2f(x_sample[1,idx], x_sample[2,idx])
+        a = sqrt(ci/Λ[1])
+        b = sqrt(ci/Λ[2])
+        xyα = reduce(hcat, RM.(α,a,b))
+        ellipse[] = Point2f[[xyα[1,i], xyα[2,i]] for i in 1:length(α)]
+        circle[] = Point2f[[xβ(ci,αi), yβ(ci,αi)] for αi in α]
+    end
+
+    return fig
+end
+
+
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true)

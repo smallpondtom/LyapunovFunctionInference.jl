@@ -112,7 +112,7 @@ println("ρ_star = ", ρ_star1)
 ## Plot c convergence and DoAs for intrusive method
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
-    ops, c_star1, x_sample, P1[1:2,1:2], Vdot1, (-5,5), (-5,5);
+    ops, c_star1, x_sample, P1, Vdot1, (-5,5), (-5,5);
     heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf",
     with_samples=false
 )
@@ -155,7 +155,7 @@ println("ρ_star = ", ρ_star2)
 ## Plot c convergence and DoAs for non-intrusive method
 fig13 = plot_cstar_convergence(c_all)
 fig14 = plot_doa_results(
-    ops, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-5,5), (-5,5);
+    ops, c_star2, x_sample, P2, Vdot2, (-5,5), (-5,5);
     heatmap_lb=-5, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false
 )
@@ -191,6 +191,12 @@ fig18 = plot_both_doa_results(
     heatmap_lb=-50, meshsize=1e-2, with_unadjusted_level=true
 )
 display(fig18)
+
+## Convergence animation
+indices = vcat(1:100, 101:2:200, 201:5:400, 401:100:10000, 10001:1000:length(c_all))
+convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-5,5), (-5,5); 
+    heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf", 
+    anim_fname="scripts/ODE/plot/lotka_volterra/level_convergence.mp4")
 
 ## Save the figures
 if SAVEFIG
