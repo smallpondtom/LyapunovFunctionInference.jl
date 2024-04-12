@@ -37,7 +37,7 @@ include("helper_functions/visualization.jl")
 ##########
 SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = false  # To reproduce the results in paper, set this to true
+IMPORTDATA = true  # To reproduce the results in paper, set this to true
 SAVEDATA = IMPORTDATA ? false : true
 
 
