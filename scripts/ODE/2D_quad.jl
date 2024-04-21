@@ -55,16 +55,16 @@ datasetting = DataSetting(
     model_type="Q"          # model type
 )
 if IMPORTDATA
-    global X = readdlm("./scripts/ODE/data/lotka_volterra/X.csv", ',')
-    global Xdot = readdlm("./scripts/ODE/data/lotka_volterra/Xdot.csv", ',')
+    global X = readdlm("./scripts/ODE/data/2D_quad/X.csv", ',')
+    global Xdot = readdlm("./scripts/ODE/data/2D_quad/Xdot.csv", ',')
 else
     global X, Xdot = generate_data(datasetting, ops)  # Generate the data
 end
 
 ## Save the data
 if SAVEDATA
-    writedlm("./scripts/ODE/data/lotka_volterra/X.csv", X, ",")
-    writedlm("./scripts/ODE/data/lotka_volterra/Xdot.csv", Xdot, ",")
+    writedlm("./scripts/ODE/data/2D_quad/X.csv", X, ",")
+    writedlm("./scripts/ODE/data/2D_quad/Xdot.csv", Xdot, ",")
 end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
@@ -196,14 +196,14 @@ display(fig18)
 indices = vcat(1:100, 101:2:200, 201:5:400, 401:100:10000, 10001:1000:length(c_all))
 convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-5,5), (-5,5); 
     heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf", 
-    anim_fname="scripts/ODE/plot/lotka_volterra/level_convergence.mp4")
+    anim_fname="scripts/ODE/plot/2D_quad/level_convergence.mp4")
 
 ## Save the figures
 if SAVEFIG
-    save("scripts/ODE/plot/lotka_volterra/intrusive.png", fig12)
-    save("scripts/ODE/plot/lotka_volterra/nonintrusive.png", fig14)
-    save("scripts/ODE/plot/lotka_volterra/comparison.png", fig15)
-    save("scripts/ODE/plot/lotka_volterra/verify.pdf", fig16)
-    save("scripts/ODE/plot/lotka_volterra/intrusive_and_nonintrusive.png", fig17)
-    save("scripts/ODE/plot/lotka_volterra/RoA_unadjusted.png", fig18)
+    save("scripts/ODE/plot/2D_quad/intrusive.png", fig12)
+    save("scripts/ODE/plot/2D_quad/nonintrusive.png", fig14)
+    save("scripts/ODE/plot/2D_quad/comparison.png", fig15)
+    save("scripts/ODE/plot/2D_quad/verify.pdf", fig16)
+    save("scripts/ODE/plot/2D_quad/intrusive_and_nonintrusive.png", fig17)
+    save("scripts/ODE/plot/2D_quad/RoA_unadjusted.png", fig18)
 end

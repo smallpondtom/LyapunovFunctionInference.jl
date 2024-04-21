@@ -56,16 +56,16 @@ datasetting = DataSetting(
     model_type="QC"         # model type
 )
 if IMPORTDATA
-    global X = readdlm("scripts/ODE/data/stable3D/X.csv", ',')
-    global Xdot = readdlm("scripts/ODE/data/stable3D/Xdot.csv", ',')
+    global X = readdlm("scripts/ODE/data/3D_cubic/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/3D_cubic/Xdot.csv", ',')
 else
     global X, Xdot = generate_data(datasetting, ops)  # Generate the data
 end
 
 ## Save the data
 if SAVEDATA
-    writedlm("scripts/ODE/data/stable3D/X.csv", X, ",")
-    writedlm("scripts/ODE/data/stable3D/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/3D_cubic/X.csv", X, ",")
+    writedlm("scripts/ODE/data/3D_cubic/Xdot.csv", Xdot, ",")
 end
 
 ## Compute the Lyapunov Function using the intrusive LyapInf
@@ -180,9 +180,9 @@ display(GLMakie.Screen(), fig36)
 
 ## Save the figures
 if SAVEFIG
-    save("scripts/ODE/plot/stable3D/intrusive.png", fig32)
-    save("scripts/ODE/plot/stable3D/nonintrusive.png", fig33)
-    save("scripts/ODE/plot/stable3D/comparison.png", fig34)
-    save("scripts/ODE/plot/stable3D/verify.png", fig35)
-    save("scripts/ODE/plot/stable3D/intrusive_and_nonintrusive.png", fig36)
+    save("scripts/ODE/plot/3D_cubic/intrusive.png", fig32)
+    save("scripts/ODE/plot/3D_cubic/nonintrusive.png", fig33)
+    save("scripts/ODE/plot/3D_cubic/comparison.png", fig34)
+    save("scripts/ODE/plot/3D_cubic/verify.png", fig35)
+    save("scripts/ODE/plot/3D_cubic/intrusive_and_nonintrusive.png", fig36)
 end

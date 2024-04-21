@@ -6,7 +6,7 @@ Nonlinear model by Chesi
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm
+using DelimitedFiles: writedlm, readdlm
 using Kronecker
 using LinearAlgebra
 import Parameters: @with_kw
@@ -55,8 +55,8 @@ datasetting = DataSetting(
     model_type="N"          # model type
 )
 if IMPORTDATA
-    global X = readdlm("scripts/ODE/data/nonlinear_chesi/X.csv", ',')
-    global Xdot = readdlm("scripts/ODE/data/nonlinear_chesi/Xdot.csv", ',')
+    global X = readdlm("scripts/ODE/data/trig_exp/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/trig_exp/Xdot.csv", ',')
 else
     while true
         global X, Xdot = try
@@ -70,8 +70,8 @@ end
 
 ## Save the data
 if SAVEDATA
-    writedlm("scripts/ODE/data/nonlinear_chesi/X.csv", X, ",")
-    writedlm("scripts/ODE/data/nonlinear_chesi/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/trig_exp/X.csv", X, ",")
+    writedlm("scripts/ODE/data/trig_exp/Xdot.csv", Xdot, ",")
 end
 
 ## Plot the data
@@ -83,7 +83,7 @@ lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=2)
 hidedecorations!(ax)
 hidespines!(ax, :t, :r)
 display(fig1)
-save("scripts/ODE/plot/nonlinear_chesi/data.png", fig1)
+save("scripts/ODE/plot/trig_exp/data.png", fig1)
 
 
 ## Compute the Lyapunov function using Non-Intrusive LyapInf
@@ -139,6 +139,6 @@ display(fig13)
 
 ## Save the figures
 if SAVEFIG
-    save("scripts/ODE/plot/nonlinear_chesi/nonintrusive.png", fig12)
-    save("scripts/ODE/plot/nonlinear_chesi/verify.png", fig13)
+    save("scripts/ODE/plot/trig_exp/nonintrusive.png", fig12)
+    save("scripts/ODE/plot/trig_exp/verify.png", fig13)
 end

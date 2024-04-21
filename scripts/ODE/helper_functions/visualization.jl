@@ -80,7 +80,7 @@ function convergence_animation(ops, c_all, indices, x_sample, P, Vdot, xrange, y
         (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
-    Legend(fig[2,:], [l1, l2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+    Legend(fig[2,:], [l1, l2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
             orientation=:horizontal, tellwidth=true, tellheight=true,
             framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
 
@@ -161,7 +161,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
-    Legend(fig2[2,:], [l1, l2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+    Legend(fig2[2,:], [l1, l2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
             orientation=:horizontal, tellwidth=true, tellheight=true,
             framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
 
@@ -269,11 +269,11 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
 
     if with_unadjusted_level
-        Legend(fig[2,:], [line1, line2, line3], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}", L"\mathcal{R}_{1}"],
+        Legend(fig[2,:], [line1, line2, line3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"\mathcal{R}_{1}"],
                 orientation=:horizontal, tellwidth=true, tellheight=true,
                 framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
     else
-        Legend(fig[2,:], [line1, line2], [L"\mathcal{R}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+        Legend(fig[2,:], [line1, line2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
                 orientation=:horizontal, tellwidth=true, tellheight=true,
                 framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
     end
@@ -639,10 +639,10 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+                L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     else
@@ -651,10 +651,10 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+                L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     end
@@ -718,8 +718,8 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     else
@@ -728,8 +728,8 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
             [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     end
@@ -883,28 +883,28 @@ function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, ma
             labels = [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+                L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ]
         else
             labels = [
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-                L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-                L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf DoA: %$(round(ρ_nonint,digits=4)) $$",
-                L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+                L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+                L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
+                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ]
         end
     else
         elements = [elem3, elem4, elem5, elem6]
         labels = [
-            L"MC Estimate RoA: %$(round(ρ_est,digits=4)) $$",
-            L"LyapInf RoA: %$(round(ρ_int,digits=4)) $$",
-            L"NI-LyapInf RoA: %$(round(ρ_nonint,digits=4)) $$",
-            L"SKP-RoA: %$(round(ρ_skp,digits=4)) $$"
+            L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
+            L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
+            L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+            L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
         ]
     end
     Legend(fig[1:2,1:5], elements, labels, L"Stability Radii $$", rowgap = 8, titlesize=28, labelsize=25)
