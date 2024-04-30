@@ -64,14 +64,14 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Funct
             datasetting.dt, datasetting.model_type, datasetting.N
         )
 
-        if retcode in (:Unstable, :Terminated, :Failure)
-            @info "Possible unstable trajectory. Retrying..."
+        if retcode in (:Unstable, :Terminated, :Failure, :MaxIters, :DtLessThanMin, :ConvergenceFailure)
+            @info "Attempted IC $(ct+1). Return code: $(string(retcode)). Requires stable trajectory data. Retrying..."
             continue
-        elseif retcode == :Success
+        elseif retcode in (:Success, :Default)
             ct += 1
-            @info "Success for IC $ct"
+            @info "$(string(retcode)) for IC $ct."
         else
-            error("Invalid retcode: $retcode")
+            error("Invalid retcode: $(retcode)")
         end
         push!(X, data[:,1:datasetting.DS:end])
         push!(Xdot, ddata[:,1:datasetting.DS:end])

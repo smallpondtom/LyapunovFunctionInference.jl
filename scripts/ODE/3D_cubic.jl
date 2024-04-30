@@ -52,7 +52,7 @@ datasetting = DataSetting(
     ti=0.0, tf=10.0,         # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
-    x0_bnds=(-0.5, 0.5),    # initial condition bounds
+    x0_bnds=(-2.0, 2.0),    # initial condition bounds
     model_type="QC"         # model type
 )
 if IMPORTDATA
@@ -165,7 +165,7 @@ display(GLMakie.Screen(), fig35)
 ρ_mc, fig35 = verify_doa_3D(
     ρ_star1, ρ_star2, ρ_est,
     ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    (-3.0,3.0), 8000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
+    (-3.0,3.0), 12000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
     every_k_loop_sample_2d=2
 )
 display(GLMakie.Screen(), fig35)
