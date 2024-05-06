@@ -1,5 +1,5 @@
 # Lotka-Volterra Predator-Prey model
-function LotkaVolterra() 
+function Quad2D() 
     A = [-2.0 0.0; 0.0 -1.0]
     H = LnL.makeQuadOp(2, [(1,2,1), (1,2,2)], [1.0, 1.0])
     F = LnL.H2F(H)
@@ -60,7 +60,7 @@ end
 
 
 # Nonlinear example by Chesi
-function Nonlinear_Chesi()
+function TrigExp()
     A = zeros(2,2)
     A[1,1] = -1.0
     A[1,2] = 1.0

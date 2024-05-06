@@ -45,14 +45,14 @@ SAVEDATA = false
 ########
 ## Main
 ########
-ops = LotkaVolterra()  # Get the operators
+ops = Quad2D()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=3,              # number of initial conditions
+    num_ic=5,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
     dt=0.001,               # time step
     DS=1,                 # down-sampling
-    x0_bnds=(-2.0, 2.0),    # initial condition bounds
+    x0_bnds=(-5.0, 5.0),    # initial condition bounds
     model_type="Q"          # model type
 )
 if IMPORTDATA
@@ -71,7 +71,7 @@ end
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
     extra_iter=3,
-    optimizer="SCS",
+    optimizer="Ipopt",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
@@ -116,7 +116,7 @@ println("ρ_star = ", ρ_star1)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     ops, c_star1, x_sample, P1, Vdot1, (-5,5), (-5,5);
-    heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf",
+    heatmap_lb=-30, meshsize=1e-2, ax2title="LyapInf",
     with_samples=false
 )
 display(fig11)
@@ -159,7 +159,7 @@ println("ρ_star = ", ρ_star2)
 fig13 = plot_cstar_convergence(c_all)
 fig14 = plot_doa_results(
     ops, c_star2, x_sample, P2, Vdot2, (-5,5), (-5,5);
-    heatmap_lb=-5, meshsize=1e-2, ax2title="NI-LyapInf",
+    heatmap_lb=-30, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false
 )
 display(fig13)

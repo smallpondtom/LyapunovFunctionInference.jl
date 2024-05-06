@@ -34,17 +34,12 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     X2 = options.is_quad ? squareMatStates(X) : 0.0
-    # X3 = options.is_cubic ? cubeMatStates(X) : 0.0
-    X3 = cubeMatStates(X)
-    # X2t = squareMatStates(X)'
-    # Xt = X' # now we want the columns to be the states and rows to be time
+    X3 = options.is_cubic ? cubeMatStates(X) : 0.0
 
     # Unpack operators
     A = op.A 
     F = op.F
     E = op.E
-
-    Qtilde = makeIdentityCubicOp(n, which_cubic_term='E')
 
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
         model = Model(Ipopt.Optimizer)
@@ -96,22 +91,22 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
         @variable(model, Z[1:n, 1:K])
         if options.is_quad && options.is_cubic
             # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
-            # @constraint(model, c[i=1:K], 
-            #     Z[:,i] .== 2.0 .* P*A*X[:,i] .+ 2.0 .* P*F*X2[:,i] .+ 2.0 .* P*E*X3[:,i] .- Q*X[:,i]*X[:,i]'*P*X[:,i] .+ Q*X[:,i]
-            # )
-            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3)
+            @constraint(model, c[i=1:K], 
+                Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
+            )
+            # @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3)
         elseif options.is_quad
             # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X)
-            # @constraint(model, c[i=1:K],
-            #     Z[:,i] .== 2.0 .* P*A*X[:,i] .+ 2.0 .* P*F*X2[:,i] .- Q*X[:,i]*X[:,i]'*P*X[:,i] .+ Q*X[:,i]
-            # )
-            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + Q*X + Qtilde*X3)
+            @constraint(model, c[i=1:K],
+                Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
+            )
+            # @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + Q*X + Qtilde*X3)
         elseif options.is_cubic
             # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
-            # @constraint(model, c[i=1:K], 
-            #     Z[:,i] .== 2.0 .* P*A*X[:,i] .+ 2.0 .* P*E*X3[:,i] .- Q*X[:,i]*X[:,i]'*P*X[:,i] .+ Q*X[:,i]
-            # )
-            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*E*X3 + Q*X + Qtilde*X3)
+            @constraint(model, c[i=1:K], 
+                Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
+            )
+            # @constraint(model, Z .== 2.0*P*A*X + 2.0*P*E*X3 + Q*X + Qtilde*X3)
         else
             @error "The system must be either quadratic, cubic, or both."
         end
@@ -172,24 +167,22 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
 
         if options.is_quad && options.is_cubic
             # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X).^2))
-            # @expression(model, inside_norm, 
-            #     sum(sum((2.0 .* P*A*X[:,i] .+ 2.0 .* P*F*X2[:,i] .+ 2.0 .* P*E*X3[:,i] .- Q*X[:,i]*X[:,i]'*P*X[:,i] .+ Q*X[:,i]).^2) for i = 1:K)
-            # )
-            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
+            @expression(model, inside_norm, 
+                sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
+            )
+            # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
         elseif options.is_quad
             # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X).^2))
-            # @expression(model, inside_norm, 
-            #     sum(sum((2.0 .* P*A*X[:,i] .+ 2.0 .* P*F*X2[:,i] .- Q*X[:,i]*X[:,i]'*P*X[:,i] .+ Q*X[:,i]).^2) for i = 1:K)
-            # )
-            println(size(Qtilde))
-            println(size(X3))
-            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X + Qtilde*X3).^2))
+            @expression(model, inside_norm, 
+                sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
+            )
+            # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X + Qtilde*X3).^2))
         elseif options.is_cubic
             # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X).^2))
-            # @expression(model, inside_norm, 
-            #     sum(sum((2.0 .* P*A*X[:,i] .+ 2.0 .* P*E*X3[:,i] .- Q*X[:,i]*X[:,i]'*P*X[:,i] .+ Q*X[:,i]).^2) for i = 1:K)
-            # )
-            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
+            @expression(model, inside_norm, 
+                sum(sum((2.0*P*A*X[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
+            )
+            # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
         else
             @error "The system must be either quadratic, cubic, or both."
         end

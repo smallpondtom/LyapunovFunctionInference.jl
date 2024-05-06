@@ -55,10 +55,12 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
 
         @variable(model, Z[1:n, 1:K])
         @constraint(
-            model, 
-            Z .== 2.0 .*P*Xdot .- Q*X*X'*P*X .+  Q*X
+            model, c[i=1:K],
+            # Z .== 2.0 .*P*Xdot .- Q*X*X'*P*X .+  Q*X
+            Z[:,i] .== 2.0*P*Xdot[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] +  Q*X[:,i]
         )
-        @objective(model, Min, sum(Z.^2))
+        # @objective(model, Min, sum(Z.^2))
+        @objective(model, Min, sum(sum(Z[:,i].^2) for i = 1:K))
 
         # Add constraints for positive definiteness:
         # Cholesky decomposition constraint: P = L * L'
@@ -83,7 +85,8 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
         @expression(
             model, 
             inside_norm, 
-            sum((2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X).^2) 
+            # sum((2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X).^2) 
+            sum(sum((2.0*P*Xdot[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
             # sum((2.0 .*P*Xdot .+ Q*X).^2) 
         )  
         @objective(model, Min, inside_norm)

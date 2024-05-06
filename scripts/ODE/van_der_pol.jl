@@ -48,8 +48,8 @@ SAVEDATA = false
 ops = VanDerPol_cubic(4.0)  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=1,              # number of initial conditions
-    ti=0.0, tf=10.0,        # initial and final time
+    num_ic=3,              # number of initial conditions
+    ti=0.0, tf=5.0,        # initial and final time
     dt=0.001,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
@@ -105,8 +105,8 @@ println("ρ_star = ", ρ_star1)
 ## Plot c convergence and DoAs for intrusive method
 fig21 = plot_cstar_convergence(c_all)
 fig22 = plot_doa_results(
-    ops, c_star1, x_sample, P1, Vdot1, (-3.0,3.0), (-3.0,3.0);
-    heatmap_lb=-0.2, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA", dims="C",
+    ops, c_star1, x_sample, P1, Vdot1, (-3.5,3.5), (-3.5,3.5);
+    heatmap_lb=-100, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA", dims="C",
     with_samples=false
 )
 display(fig21)
@@ -147,8 +147,8 @@ println("ρ_star = ", ρ_star2)
 ## Plot c convergence and DoAs for non-intrusive method
 fig23 = plot_cstar_convergence(c_all)
 fig24 = plot_doa_results(
-    ops, c_star2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0);
-    heatmap_lb=-0.3, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="C",
+    ops, c_star2, x_sample, P2, Vdot2, (-3.5,3.5), (-3.5,3.5);
+    heatmap_lb=-100, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="C",
     with_samples=false
 )
 display(fig23)
@@ -171,8 +171,8 @@ display(fig26)
 
 ## Plot both LyapInf and NI-LyapInf on the same figure
 fig27 = plot_both_doa_results(
-    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3); 
-    heatmap_lb=-0.2, meshsize=1e-2, dims="C"
+    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3.5,3.5), (-3.5,3.5); 
+    heatmap_lb=-100, meshsize=1e-2, dims="C"
 )
 display(fig27)
 

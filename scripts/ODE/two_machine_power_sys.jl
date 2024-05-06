@@ -37,8 +37,9 @@ include("helper_functions/visualization.jl")
 ##########
 SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = true  # To reproduce the results in paper, set this to true
-SAVEDATA = IMPORTDATA ? false : true
+IMPORTDATA = false  # To reproduce the results in paper, set this to true
+# SAVEDATA = IMPORTDATA ? false : true
+SAVEDATA = false
 
 
 ########
@@ -47,11 +48,11 @@ SAVEDATA = IMPORTDATA ? false : true
 f = TwoMachinePowerSystem()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=20,              # number of initial conditions
+    num_ic=2,              # number of initial conditions
     ti=0.0, tf=20.0,        # initial and final time
     dt=0.001,               # time step
-    DS=100,                 # down-sampling
-    x0_bnds=(-1.0, 1.0),    # initial condition bounds
+    DS=1,                 # down-sampling
+    x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="N"          # model type
 )
 if IMPORTDATA

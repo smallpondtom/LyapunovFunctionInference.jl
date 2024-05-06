@@ -18,7 +18,6 @@ import QuasiMonteCarlo
 import LiftAndLearn: operators, lifting, squareMatStates, cubeMatStates, invec, G2E
 import Kronecker: ⊗
 
-include("utilities.jl")
 include("doa.jl")
 include("intrusive.jl")
 include("nonintrusive.jl")
