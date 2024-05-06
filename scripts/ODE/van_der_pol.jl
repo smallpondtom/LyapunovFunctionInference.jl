@@ -37,8 +37,9 @@ include("helper_functions/visualization.jl")
 ##########
 SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = true  # To reproduce the results in paper, set this to true
-SAVEDATA = IMPORTDATA ? false : true
+IMPORTDATA = false  # To reproduce the results in paper, set this to true
+# SAVEDATA = IMPORTDATA ? false : true
+SAVEDATA = false
 
 
 ########
@@ -47,10 +48,10 @@ SAVEDATA = IMPORTDATA ? false : true
 ops = VanDerPol_cubic(4.0)  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=20,              # number of initial conditions
-    ti=0.0, tf=5.0,         # initial and final time
+    num_ic=1,              # number of initial conditions
+    ti=0.0, tf=10.0,        # initial and final time
     dt=0.001,               # time step
-    DS=100,                 # down-sampling
+    DS=1,                 # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="C"          # model type
 )

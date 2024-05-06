@@ -7,16 +7,18 @@ module LyapunovFunctionInference
 using LinearAlgebra
 using DocStringExtensions
 using JuMP
-using Ipopt, SCS, Alpine
+using Ipopt, SCS, NLopt
 using Parameters
+using Enzyme
 
 import Distributions: Uniform
 import MatrixEquations: lyapc
 import Random: rand, rand!, shuffle
 import QuasiMonteCarlo
-import LiftAndLearn: operators, lifting, squareMatStates, cubeMatStates, invec
+import LiftAndLearn: operators, lifting, squareMatStates, cubeMatStates, invec, G2E
 import Kronecker: ⊗
 
+include("utilities.jl")
 include("doa.jl")
 include("intrusive.jl")
 include("nonintrusive.jl")

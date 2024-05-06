@@ -61,8 +61,8 @@ function skp_stability_rad(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::Un
     if (2 in dims) && (3 in dims)
         @assert !isnothing(Hhat) && !isnothing(Ghat) "Hhat and Ghat must be provided for quadratic-cubic systems."
         Q = -(Ahat' * P + P * Ahat)
-        L = cholesky(Q).L
-        σmin = minimum(svd(L).S)
+        U = cholesky(Q).U
+        σmin = minimum(svd(U).S)
 
         part1 = sqrt(norm(P,2) * norm(Hhat,2) + 2*σmin^2 * norm(Ghat,2)) / 2 / norm(Ghat,2)
         part2 = sqrt(norm(P,2)) * norm(Hhat,2) / 2 / norm(Ghat,2)
@@ -71,15 +71,15 @@ function skp_stability_rad(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::Un
     elseif (2 in dims) && !(3 in dims)
         @assert !isnothing(Hhat) "Hhat must be provided for quadratic systems."
         Q = -(Ahat' * P + P * Ahat)
-        L = cholesky(Q).L
-        σmin = minimum(svd(L).S)
+        U = cholesky(Q).U
+        σmin = minimum(svd(U).S)
         c_skp = σmin^2 / sqrt(norm(P,2)) / norm(Hhat,2) / 2
 
     elseif !(2 in dims) && (3 in dims)
         @assert !isnothing(Ghat) "Ghat must be provided for cubic systems."
         Q = -(Ahat' * P + P * Ahat)
-        L = cholesky(Q).L
-        σmin = minimum(svd(L).S)
+        U = cholesky(Q).U
+        σmin = minimum(svd(U).S)
         c_skp = σmin / sqrt(2 * norm(Ghat,2))
 
     else
@@ -537,9 +537,10 @@ end
 """
 LEDOA: Largest Estimated Domain of Attraction
 """
-function LEDOA(V::Function, V_dot::Function, N::Int; linear_solver::Union{String,Nothing}="ma57", 
-                HSL_lib_path::Union{String,Nothing}=nothing, verbose::Bool=true, 
-                ci::Real=1e2, xi::Union{AbstractArray,Nothing}=nothing, δ::Real=1.0)
+function LEDOA(V::Function, V_dot::Function, ∇V::Function, ∇Vdot::Function, N::Int; 
+        linear_solver::Union{String,Nothing}="ma57", 
+        HSL_lib_path::Union{String,Nothing}=nothing, verbose::Bool=true, 
+        ci::Real=1e2, xi::Union{AbstractArray,Nothing}=nothing, δ::Real=1.0)
 
     # ipopt = optimizer_with_attributes(
     #     Ipopt.Optimizer, 
@@ -554,14 +555,14 @@ function LEDOA(V::Function, V_dot::Function, N::Int; linear_solver::Union{String
     #     ),
     # )
 
-    # model = Model(
-    #     optimizer_with_attributes(
-    #         Ipopt.Optimizer, 
-    #         "print_level" => verbose ? 5 : 0, 
-    #         "linear_solver" => isnothing(linear_solver) ? "mumps" : linear_solver, 
-    #         "hsllib" => HSL_lib_path
-    #     ),
-    # )
+    model = Model(
+        optimizer_with_attributes(
+            Ipopt.Optimizer, 
+            "print_level" => verbose ? 5 : 0, 
+            "linear_solver" => isnothing(linear_solver) ? "mumps" : linear_solver, 
+            "hsllib" => HSL_lib_path
+        ),
+    )
 
     # if !isnothing(linear_solver)
     #     if !isnothing(HSL_lib_path)
@@ -578,7 +579,10 @@ function LEDOA(V::Function, V_dot::Function, N::Int; linear_solver::Union{String
     # end 
     # set_optimizer_attribute(model, "print_level", verbose ? 5 : 0)  # Adjusting print level based on verbose flag
 
-    model = Model(SCS.Optimizer)
+    # model = Model(NLopt.Optimizer)
+    # set_optimizer_attribute(model, "algorithm", :ISRES)
+
+    # model = Model(Ipopt.Optimizer)
     # Set up verbose or silent
 
     set_string_names_on_creation(model, false)
@@ -598,20 +602,40 @@ function LEDOA(V::Function, V_dot::Function, N::Int; linear_solver::Union{String
 
     # @expression(model, vx, V(x))
     # @expression(model, vxdot, V_dot(x))
+    
+    @info "Setting up the constraints"
+    # @constraint(model, V(x) == c)
+    # @constraint(model, V_dot(x) .>= 0)
 
     @operator(model, vx, N, (x...) -> V(collect(x)))
     @operator(model, vxdot, N, (x...) -> V_dot(collect(x)))
     @constraint(model, vx(x...) == c)
-    @constraint(model, vxdot(x...) >= 0)
+    @constraint(model, vxdot(x...) == 0)
     @constraint(model, δ^2 <= sum(x[i]^2 for i = 1:N))
+
+    # ∇V = ϵ∇Vdot
+    @info "Setting up the gradient constraints"
+    @variable(model, ϵ)
+    # ∇V = (x) -> Enzyme.gradient(Enzyme.Reverse, V, x)
+    # ∇Vdot = (x) -> Enzyme.gradient(Enzyme.Reverse, V_dot, x)
+    @operator(model, ∇V, N, (x...) -> ∇V(collect(x)))
+    @operator(model, ∇Vdot, N, (x...) -> ∇Vdot(collect(x)))
+    @constraint(model, ∇V(x...) == ϵ * ∇Vdot(x...))
+
+    # @constraint(model, ∇V(x) == ϵ * ∇Vdot(x))
 
     # @NLconstraint(model, V(x...) == c)
     # @NLconstraint(model, V_dot(x...) >= 0)
 
     # @constraint(model, [i = 1:N], xtol <= x[i])
     # @objective(model, Min, vx(x...))
+    @info "Setting up the objective"
     @objective(model, Min, c)
-    optimize!(model)
+
+    @info "Solving the optimization problem"
+    JuMP.optimize!(model)
+
+    @info "done"
     # status = termination_status(model)
     # if status == MOI.OPTIMAL
     #     return value(c), value.(x)
@@ -625,6 +649,6 @@ function LEDOA(V::Function, V_dot::Function, N::Int; linear_solver::Union{String
 
     # @assert is_solved_and_feasible(model)
 
-    return value(c), value.(x)
+    return value(c), value.(x), value(ϵ)
 end
 

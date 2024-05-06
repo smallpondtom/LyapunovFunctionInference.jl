@@ -1,5 +1,5 @@
 """
-Lotka-Volterra Predator-Prey Model
+2D Quadratic System Example
 """
 
 ##############
@@ -37,8 +37,9 @@ include("helper_functions/visualization.jl")
 ##########
 SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = true  # To reproduce the results in paper, set this to true
-SAVEDATA = IMPORTDATA ? false : true
+IMPORTDATA = false  # To reproduce the results in paper, set this to true
+# SAVEDATA = IMPORTDATA ? false : true
+SAVEDATA = false
 
 
 ########
@@ -47,10 +48,10 @@ SAVEDATA = IMPORTDATA ? false : true
 ops = LotkaVolterra()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=20,              # number of initial conditions
+    num_ic=3,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
     dt=0.001,               # time step
-    DS=100,                 # down-sampling
+    DS=1,                 # down-sampling
     x0_bnds=(-2.0, 2.0),    # initial condition bounds
     model_type="Q"          # model type
 )
@@ -70,7 +71,7 @@ end
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
     extra_iter=3,
-    optimizer="ipopt",
+    optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
@@ -95,9 +96,11 @@ if SAMPLE
     )
 else
     V1(x) = x' * P1 * x
-    Vdot1(x) = 2*x' * P1 * A * x + 2*x' * P1 * F * (x ⊘ x)
+    Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.F * (x ⊘ x)
+    ∇V1(x) = 2 * x' * P1
+    ∇Vdot1(x) = 2 * (x' * ops.A + (x ⊗ x)' * ops.H) * P1 + 2 * x' * P1 * (ops.A + ops.H * (I ⊗ x + x ⊗ I))
     c_star1, _ = LFI.LEDOA(
-        V1, Vdot1, 2; linear_solver="ma86", verbose=true, 
+        V1, Vdot1, ∇V1, ∇Vdot1, 2; linear_solver="ma86", verbose=true, 
         HSL_lib_path=HSL_jll.libhsl_path, ci=1e2, xi=[10,10], δ=1
     )
 end
