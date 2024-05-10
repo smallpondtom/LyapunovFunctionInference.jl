@@ -39,6 +39,7 @@ SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 # SAVEDATA = IMPORTDATA ? false : true
+FIXED_IC = false
 SAVEDATA = false
 
 
@@ -48,18 +49,37 @@ SAVEDATA = false
 ops = Quad2D()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=5,              # number of initial conditions
+    num_ic=10,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
-    dt=0.001,               # time step
+    dt=0.01,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-5.0, 5.0),    # initial condition bounds
-    model_type="Q"          # model type
+    model_type="Q",          # model type
+    keep_unstable=false,
+    filter_tol = 10,
 )
 if IMPORTDATA
     global X = readdlm("./scripts/ODE/data/2D_quad/X.csv", ',')
     global Xdot = readdlm("./scripts/ODE/data/2D_quad/Xdot.csv", ',')
 else
-    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    if FIXED_IC
+        # Initial conditions
+        datasetting.ICs = [ 
+            [1.0,1.0], 
+            [1.0,-1.0], 
+            [-4.0,4.0], 
+            [5.0,-1.0],
+            [-4.0,-3.0],
+            [-4.5,0.0],
+            [0.0,3.0],
+            [-1.0,3.0],
+            [3.0,3.0],
+            [-2.0,-2.0]
+        ]
+        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    else
+        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    end
 end
 
 ## Save the data
@@ -71,7 +91,7 @@ end
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
     extra_iter=3,
-    optimizer="Ipopt",
+    optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
@@ -117,7 +137,7 @@ fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     ops, c_star1, x_sample, P1, Vdot1, (-5,5), (-5,5);
     heatmap_lb=-30, meshsize=1e-2, ax2title="LyapInf",
-    with_samples=false
+    with_samples=false, with_training_data=true, training_data=X
 )
 display(fig11)
 display(fig12)

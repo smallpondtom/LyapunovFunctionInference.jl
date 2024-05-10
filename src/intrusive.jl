@@ -5,6 +5,46 @@ export Int_LyapInf_options, Int_LyapInf
     Options for Intrusive Lyapunov Function Inference (Int_LyapInf)
 
 # Fields
+- `α::Real = 1e-4`: Eigenvalue shift parameter for P
+- `β::Real = 1e-4`: Eigenvalue shift parameter for Q
+- `δS::Real = 1e-5`: Symmetricity tolerance for P
+- `δJ::Real = 1e-3`: Objective value tolerance for the optimization
+- `max_iter::Int = 100000`: Maximum number of iterations for the optimization
+- `opt_max_iter::Int = 100`: Maximum number of iterations for the solving for both P and Q in loop
+- `extra_iter::Int = 3`: Number of extra iterations to run after the optimization has converged
+- `optimizer::String = "SCS"`: Optimizer to use for the optimization
+- `ipopt_linear_solver::String = "none"`: Linear solver for Ipopt
+- `verbose::Bool = false`: Enable verbose output for the optimization
+- `optimize_PandQ::String = "P"`: Optimize both P and Q
+- `HSL_lib_path::String = "none"`: Path to the HSL library
+- `is_quad::Bool = true`: If the system is quadratic
+- `is_cubic::Bool = false`: If the system is cubic
+
+# Notes
+- The system must be either quadratic, cubic, or both.
+- Optimize P and Q options are: P, both, and together.
+- Optimizer options are: Ipopt and SCS.
+- SCS does not support optimizing P and Q together.
+
+# Example
+```julia
+options = Int_LyapInf_options(
+    α=1e-4,
+    β=1e-4,
+    δS=1e-5,
+    δJ=1e-3,
+    max_iter=100000,
+    opt_max_iter=100,
+    extra_iter=3,
+    optimizer="SCS",
+    ipopt_linear_solver="none",
+    verbose=false,
+    optimize_PandQ="P",
+    HSL_lib_path="none",
+    is_quad=true,
+    is_cubic=false
+)
+```
 """
 @with_kw mutable struct Int_LyapInf_options 
     α::Real                     = 1e-4     # Eigenvalue shift parameter for P
@@ -34,7 +74,7 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     X2 = options.is_quad ? squareMatStates(X) : 0.0
-    X3 = options.is_cubic ? cubeMatStates(X) : 0.0
+    X3 = cubeMatStates(X)
 
     # Unpack operators
     A = op.A 
@@ -87,25 +127,32 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     -invec(inv((A ⊗ 1.0I(n)) + (1.0I(n) ⊗ A)) * vec(R), n, n)
         # )
 
+        # Custom/caligraphic P matrix (for the Frobenius norm)
+        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        p = vec(P)
+        for j = 1:n
+            PP[j,n^2*(j-1)+1:n^2*j] .= p
+        end
+        PP = G2E(PP)  # convert to non-redundant
 
         @variable(model, Z[1:n, 1:K])
         if options.is_quad && options.is_cubic
-            # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
-            @constraint(model, c[i=1:K], 
-                Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
-            )
+            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3)
+            # @constraint(model, c[i=1:K], 
+            #     Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
+            # )
             # @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3)
         elseif options.is_quad
-            # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X)
-            @constraint(model, c[i=1:K],
-                Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
-            )
+            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3)
+            # @constraint(model, c[i=1:K],
+            #     Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
+            # )
             # @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + Q*X + Qtilde*X3)
         elseif options.is_cubic
-            # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
-            @constraint(model, c[i=1:K], 
-                Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
-            )
+            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*E*X3 + Q*X - Q*PP*X3)
+            # @constraint(model, c[i=1:K], 
+            #     Z[:,i] .== 2.0*P*A*X[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]
+            # )
             # @constraint(model, Z .== 2.0*P*A*X + 2.0*P*E*X3 + Q*X + Qtilde*X3)
         else
             @error "The system must be either quadratic, cubic, or both."
@@ -124,8 +171,8 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     @error "The system must be either quadratic, cubic, or both."
         # end
 
-        # @objective(model, Min, sum(Z.^2))
-        @objective(model, Min, sum(sum(Z[:,i].^2) for i = 1:K))
+        @objective(model, Min, sum(Z.^2))
+        # @objective(model, Min, sum(sum(Z[:,i].^2) for i = 1:K))
 
         # Add constraints for positive definiteness:
         # Cholesky decomposition constraint: P = L * L'
@@ -165,23 +212,31 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     -invec(inv((A ⊗ 1.0I(n)) + (1.0I(n) ⊗ A)) * vec(R), n, n)
         # )
 
+        # Custom/caligraphic P matrix (for the Frobenius norm)
+        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        p = vec(P)
+        for j = 1:n
+            PP[j,n^2*(j-1)+1:n^2*j] .= p
+        end
+        PP = G2E(PP)  # convert to non-redundant
+
         if options.is_quad && options.is_cubic
-            # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X).^2))
-            @expression(model, inside_norm, 
-                sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
-            )
+            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
+            # @expression(model, inside_norm, 
+            #     sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
+            # )
             # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
         elseif options.is_quad
-            # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X).^2))
-            @expression(model, inside_norm, 
-                sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
-            )
+            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3).^2))
+            # @expression(model, inside_norm, 
+            #     sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
+            # )
             # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X + Qtilde*X3).^2))
         elseif options.is_cubic
-            # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X).^2))
-            @expression(model, inside_norm, 
-                sum(sum((2.0*P*A*X[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
-            )
+            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
+            # @expression(model, inside_norm, 
+            #     sum(sum((2.0*P*A*X[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
+            # )
             # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
         else
             @error "The system must be either quadratic, cubic, or both."
@@ -220,14 +275,20 @@ function optimize_Q(op::operators, X::AbstractArray{T}, P::AbstractArray{T},
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     X2 = options.is_quad ? squareMatStates(X) : 0.0
-    X3 = options.is_cubic ? cubeMatStates(X) : 0.0
-    # X2t = squareMatStates(X)'
-    # Xt = X' # now we want the columns to be the states and rows to be time
+    X3 = cubeMatStates(X)
 
     # Unpack operators
     A = op.A
     F = op.F
     E = op.E
+
+    # Custom/caligraphic P matrix (for the Frobenius norm)
+    PP = SparseMatrixCSC{Float64,Int64}(undef, n, n^3)
+    p = vec(P)
+    for j = 1:n
+        PP[j,n^2*(j-1)+1:n^2*j] .= p
+    end
+    PP = G2E(PP)  # convert to non-redundant
     
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
 
@@ -254,22 +315,14 @@ function optimize_Q(op::operators, X::AbstractArray{T}, P::AbstractArray{T},
 
         @variable(model, Z[1:n, 1:K])
         if options.is_quad && options.is_cubic
-            @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
+            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3)
         elseif options.is_quad
-            @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X)
-            # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ Q*X)
+            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3)
         elseif options.is_cubic
-            @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
+            @constraint(model, Z .== 2.0*P*A*X + 2.0*P*E*X3 + Q*X - Q*PP*X3)
         else
             @error "The system must be either quadratic, cubic, or both."
         end
-        # @constraint(
-        #     model, 
-        #     # Z .== Xt*A'*P*Xt' .+ X2t*F'*P*Xt' .- 0.25 .* Xt*P*Xt'*Xt*Q*Xt' .+ 0.5 .* Xt*Q*Xt'  
-        #     # Z .== X'*P*A*X .+ X'*P*F*X2 .- 0.25 .* X'*Q*X*X'*P*X .+ 0.5 .* X'*Q*X
-        #     # Z .== 2.0 .*P*A*X .+ 2.0 .*P*F*X2 .- Q*X*X'*P*X .+ Q*X
-        #     Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X
-        # )
         @objective(model, Min, sum(Z.^2))
 
         # Add constraints for positive definiteness:
@@ -295,22 +348,14 @@ function optimize_Q(op::operators, X::AbstractArray{T}, P::AbstractArray{T},
         end
         set_string_names_on_creation(model, false)
         if options.is_quad && options.is_cubic
-            @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X).^2))
+            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
         elseif options.is_quad
-            @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X).^2))
-            # @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ Q*X).^2))
+            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3).^2))
         elseif options.is_cubic
-            @expression(model, inside_norm, sum((2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X).^2))
+            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
         else
             @error "The system must be either quadratic, cubic, or both."
         end
-        # @expression(
-        #     model, 
-        #     inside_norm, 
-        #     # sum((Xt*A'*P*Xt' .+ X2t*F'*P*Xt' .- 0.25 .* Xt*P*Xt'*Xt*Q*Xt' .+ 0.5 .* Xt*Q*Xt').^2) 
-        #     # sum((X'*P*A*X .+ X'*P*F*X2 .- 0.25 .* X'*Q*X*X'*P*X .+ 0.5 .* X'*Q*X).^2) 
-        #     sum((2.0 .*P*A*X .+ 2.0 .*P*F*X2 .- Q*X*X'*P*X .+ Q*X).^2) 
-        # )  
         @objective(model, Min, inside_norm)
 
         # Add a constraint to make positive definite
@@ -319,7 +364,6 @@ function optimize_Q(op::operators, X::AbstractArray{T}, P::AbstractArray{T},
         end
     end
 
-    # @constraint(model, X'*P*X .<= 1 - eps())
     JuMP.optimize!(model)
     Q_sol = value.(Q)
     return Q_sol, JuMP.objective_value(model)
@@ -331,7 +375,7 @@ function optimize_PQ(op::operators, X::AbstractArray{T}, options::Int_LyapInf_op
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     X2 = options.is_quad ? squareMatStates(X) : 0.0
-    X3 = options.is_cubic ? cubeMatStates(X) : 0.0
+    X3 = cubeMatStates(X)
 
     # Unpack operators
     A = op.A 
@@ -362,6 +406,14 @@ function optimize_PQ(op::operators, X::AbstractArray{T}, options::Int_LyapInf_op
         set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
     end
 
+    # Custom/caligraphic P matrix (for the Frobenius norm)
+    PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+    p = vec(P)
+    for j = 1:n
+        PP[j,n^2*(j-1)+1:n^2*j] .= p
+    end
+    PP = G2E(PP)  # convert to non-redundant
+
     # Q matrix
     @variable(model, Q[1:n, 1:n], Symmetric)
     @variable(model, Rd[1:n, 1:n] >= 0, Symmetric)  # Lower triangular matrix
@@ -373,20 +425,14 @@ function optimize_PQ(op::operators, X::AbstractArray{T}, options::Int_LyapInf_op
     # Objective
     @variable(model, Z[1:n, 1:K])
     if options.is_quad && options.is_cubic
-        @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
+        @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3)
     elseif options.is_quad
-        @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .- Q*X*X'*P*X .+ Q*X)
-        # @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ Q*X)
+        @constraint(model, Z .== 2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3)
     elseif options.is_cubic
-        @constraint(model, Z .== 2.0 .* P*A*X .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X)
+        @constraint(model, Z .== 2.0*P*A*X + 2.0*P*E*X3 + Q*X - Q*PP*X3)
     else
         @error "The system must be either quadratic, cubic, or both."
     end
-    # @constraint(
-    #     model, 
-    #     # Z .== 2.0 .*P*A*X .+ 2.0 .*P*F*X2 .- Q*X*X'*P*X .+ Q*X
-    #     Z .== 2.0 .* P*A*X .+ 2.0 .* P*F*X2 .+ 2.0 .* P*E*X3 .- Q*X*X'*P*X .+ Q*X
-    # )
     @objective(model, Min, sum(Z.^2))
 
     # Add constraints for positive definiteness:
@@ -440,7 +486,6 @@ function optimize_PQ(op::operators, X::AbstractArray{T}, options::Int_LyapInf_op
     #     end
     # end
     
-    # @constraint(model, X'*P*X .<= 1 - eps())
     JuMP.optimize!(model)
     P_sol = value.(P)
     Q_sol = value.(Q)

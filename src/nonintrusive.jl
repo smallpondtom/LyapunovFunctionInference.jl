@@ -4,6 +4,41 @@ export NonInt_LyapInf_options, NonInt_LyapInf
     Options for Non-Intrusive Lyapunov Function Inference (NonInt_LyapInf)
 
 # Fields
+- α::Real: Eigenvalue shift parameter for P
+- β::Real: Eigenvalue shift parameter for Q
+- δS::Real: Symmetricity tolerance for P
+- δJ::Real: Objective value tolerance for the optimization
+- max_iter::Int: Maximum number of iterations for the optimization
+- opt_max_iter::Int: Maximum number of iterations for the solving for both P and Q in loop
+- extra_iter::Int: Number of extra iterations to run after the optimization has converged
+- optimizer::String: Optimizer to use for the optimization
+- ipopt_linear_solver::String: Linear solver for Ipopt
+- verbose::Bool: Enable verbose output for the optimization
+- optimize_PandQ::String: Optimize both P and Q
+- HSL_lib_path::String: Path to the HSL library
+
+# Notes
+- `optimize_PandQ` options are: P, both, and together.
+- `optimizer` options are: Ipopt and SCS.
+- SCS does not support optimizing P and Q together.
+
+# Examples
+```julia
+options = NonInt_LyapInf_options(
+    α=1e-4,
+    β=1e-4,
+    δS=1e-5,
+    δJ=1e-3,
+    max_iter=100000,
+    opt_max_iter=100,
+    extra_iter=3,
+    optimizer="SCS",
+    ipopt_linear_solver="none",
+    verbose=false,
+    optimize_PandQ="P",
+    HSL_lib_path="none"
+)
+```
 """
 @with_kw mutable struct NonInt_LyapInf_options 
     α::Real                     = 1e-4     # Eigenvalue shift parameter for P
@@ -30,6 +65,7 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
+    X3 = cubeMatStates(X)
 
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
         model = Model(Ipopt.Optimizer)
@@ -53,14 +89,17 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
         end
 
+        # Custom/caligraphic P matrix (for the Frobenius norm)
+        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        p = vec(P)
+        for j = 1:n
+            PP[j,n^2*(j-1)+1:n^2*j] .= p
+        end
+        PP = G2E(PP)  # convert to non-redundant
+
         @variable(model, Z[1:n, 1:K])
-        @constraint(
-            model, c[i=1:K],
-            # Z .== 2.0 .*P*Xdot .- Q*X*X'*P*X .+  Q*X
-            Z[:,i] .== 2.0*P*Xdot[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] +  Q*X[:,i]
-        )
-        # @objective(model, Min, sum(Z.^2))
-        @objective(model, Min, sum(sum(Z[:,i].^2) for i = 1:K))
+        @constraint(model, c[i=1:K], Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
+        @objective(model, Min, sum(Z.^2))
 
         # Add constraints for positive definiteness:
         # Cholesky decomposition constraint: P = L * L'
@@ -82,13 +121,16 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
         if !isnothing(Pi)
             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
         end
-        @expression(
-            model, 
-            inside_norm, 
-            # sum((2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X).^2) 
-            sum(sum((2.0*P*Xdot[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
-            # sum((2.0 .*P*Xdot .+ Q*X).^2) 
-        )  
+
+        # Custom/caligraphic P matrix (for the Frobenius norm)
+        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        p = vec(P)
+        for j = 1:n
+            PP[j,n^2*(j-1)+1:n^2*j] .= p
+        end
+        PP = G2E(PP)  # convert to non-redundant
+
+        @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
         @objective(model, Min, inside_norm)
 
         # Add a constraint to make A positive definite
@@ -97,7 +139,6 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
         end
     end
     
-    # @constraint(model, X'*P*X .<= 1 - eps())
     JuMP.optimize!(model)
     P_sol = value.(P)
     return P_sol, JuMP.objective_value(model)
@@ -109,6 +150,15 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
+    X3 = cubeMatStates(X)
+
+    # Custom/caligraphic P matrix (for the Frobenius norm)
+    PP = SparseMatrixCSC{Float64,Int64}(undef, n, n^3)
+    p = vec(P)
+    for j = 1:n
+        PP[j,n^2*(j-1)+1:n^2*j] .= p
+    end
+    PP = G2E(PP)  # convert to non-redundant
     
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
 
@@ -134,10 +184,7 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
         end
 
         @variable(model, Z[1:n, 1:K])
-        @constraint(
-            model, 
-            Z .== 2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X
-        )
+        @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
         @objective(model, Min, sum(Z.^2))
 
         # Add constraints for positive definiteness:
@@ -163,11 +210,7 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
         end
         set_string_names_on_creation(model, false)
 
-        @expression(
-            model, 
-            inside_norm, 
-            sum((2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X).^2) 
-        )  
+        @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
         @objective(model, Min, inside_norm)
 
         # Add a constraint to make positive definite
@@ -188,8 +231,7 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NonIn
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
-
-    # if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
+    X3 = cubeMatStates(X)
 
     model = Model(Ipopt.Optimizer)
     set_optimizer_attribute(model, "max_iter", options.max_iter)
@@ -212,6 +254,14 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NonIn
     if !isnothing(Pi)
         set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
     end
+
+    # Custom/caligraphic P matrix (for the Frobenius norm)
+    PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+    p = vec(P)
+    for j = 1:n
+        PP[j,n^2*(j-1)+1:n^2*j] .= p
+    end
+    PP = G2E(PP)  # convert to non-redundant
 
     # Q matrix
     @variable(model, Q[1:n, 1:n], Symmetric)
@@ -237,39 +287,7 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NonIn
             @constraint(model, Q[i, j] == sum(R[i, k] * R[j, k] for k in 1:min(i, j)))
         end
     end
-
-    # else   # SCS is okay with large objective
-    #     model = Model(SCS.Optimizer)
-    #     set_optimizer_attribute(model, "max_iters", options.max_iter)
-    #     # Set up verbose or silent
-    #     if !options.verbose
-    #         set_silent(model)
-    #     end 
-    #     set_string_names_on_creation(model, false)
-
-    #     @variable(model, P[1:n, 1:n], PSD)
-    #     @variable(model, Q[1:n, 1:n], PSD)
-    #     if !isnothing(Pi)
-    #         set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
-    #     end
-    #     if !isnothing(Qi)
-    #         set_start_value.(Q, Qi)  # set initial guess for the quadratic P matrix
-    #     end
-    #     @expression(
-    #         model, 
-    #         inside_norm,
-    #         sum((2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X).^2) 
-    #     )  
-    #     @objective(model, Min, inside_norm)
-
-    #     # Add a constraint to make A positive definite
-    #     for i in 1:n
-    #         @constraint(model, P[i, i] >= options.α)
-    #         @constraint(model, Q[i, i] >= options.β)
-    #     end
-    # end
     
-    # @constraint(model, X'*P*X .<= 1 - eps())
     JuMP.optimize!(model)
     P_sol = value.(P)
     Q_sol = value.(Q)

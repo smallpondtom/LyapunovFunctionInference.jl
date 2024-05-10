@@ -48,11 +48,11 @@ SAVEDATA = false
 ops = VanDerPol_cubic(4.0)  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=3,              # number of initial conditions
-    ti=0.0, tf=5.0,        # initial and final time
+    num_ic=10,              # number of initial conditions
+    ti=0.0, tf=10.0,        # initial and final time
     dt=0.001,               # time step
     DS=1,                 # down-sampling
-    x0_bnds=(-3.0, 3.0),    # initial condition bounds
+    x0_bnds=(-1.0, 1.0),    # initial condition bounds
     model_type="C"          # model type
 )
 if IMPORTDATA

@@ -1,4 +1,4 @@
-@with_kw struct DataSetting
+@with_kw mutable struct DataSetting
     N::Int
     num_ic::Int
     ti::Real
@@ -7,6 +7,9 @@
     DS::Real
     x0_bnds::Tuple{<:Real, <:Real}
     model_type::String
+    ICs::Union{Nothing, Array{<:Array{<:Real}}}=nothing
+    filter_tol::Real=1e6
+    keep_unstable::Bool=false
 end
 
 # Integrate the model
@@ -45,7 +48,11 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Funct
     lb, ub = datasetting.x0_bnds
     ct = 0
     while ct < datasetting.num_ic
-        x0 = (ub - lb)*rand(datasetting.N) .+ lb
+        if isnothing(datasetting.ICs)  # Generate random ICs
+            x0 = (ub - lb)*rand(datasetting.N) .+ lb
+        else  # Use the provided ICs
+            x0 = datasetting.ICs[ct+1]
+        end
 
         if datasetting.model_type == "Q"
             model_params = [ops.A, ops.F]
@@ -64,17 +71,62 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Funct
             datasetting.dt, datasetting.model_type, datasetting.N
         )
 
-        if retcode in (:Unstable, :Terminated, :Failure, :MaxIters, :DtLessThanMin, :ConvergenceFailure)
-            @info "Attempted IC $(ct+1). Return code: $(string(retcode)). Requires stable trajectory data. Retrying..."
-            continue
-        elseif retcode in (:Success, :Default)
-            ct += 1
-            @info "$(string(retcode)) for IC $ct."
+        if isnothing(datasetting.ICs)
+            if retcode in (:Unstable, :Terminated, :Failure, :MaxIters, :DtLessThanMin, :ConvergenceFailure)
+                if datasetting.keep_unstable
+                    @info "Attempted IC $(ct+1). Return code: $(string(retcode)). Keeping unstable trajectory..."
+                    @info "Filter out unstable trajectory data.."
+                    # filter out large values going to infinity
+                    data = data[:,1:datasetting.DS:end]
+                    filter_indices = []
+                    for i in 1:datasetting.N
+                        append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
+                    end
+                    filter_indices = filter_indices |> sort |> unique
+                    @info "Number of filtered data points: $(length(filter_indices))."
+                    push!(X, data[:, filter_indices])
+                    push!(Xdot, ddata[:, filter_indices])
+
+                    ct += 1
+                else
+                    @info "Attempted IC $(ct+1). Return code: $(string(retcode)). Requires stable trajectory data. Retrying..."
+                    continue
+                end
+            elseif retcode in (:Success, :Default)
+                push!(X, data[:,1:datasetting.DS:end])
+                push!(Xdot, ddata[:,1:datasetting.DS:end])
+                ct += 1
+                @info "$(string(retcode)) for IC $ct."
+            else
+                error("Invalid retcode: $(retcode)")
+            end
         else
-            error("Invalid retcode: $(retcode)")
+            @info "Using provided IC $(ct+1). Termination status: $(string(retcode))."
+
+            if retcode == :Unstable
+                if datasetting.keep_unstable
+                    @info "Filter out unstable trajectory data.."
+                    # filter out large values going to infinity
+                    data = data[:,1:datasetting.DS:end]
+                    filter_indices = []
+                    for i in 1:datasetting.N
+                        append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
+                    end
+                    filter_indices = filter_indices |> sort |> unique
+                    @info "Number of filtered data points: $(length(filter_indices))."
+                    push!(X, data[:, filter_indices])
+                    push!(Xdot, ddata[:, filter_indices])
+                    ct += 1
+                else
+                    @info "Reject unstable trajectory data.."
+                    ct += 1
+                end
+            else
+                push!(X, data[:,1:datasetting.DS:end])
+                push!(Xdot, ddata[:,1:datasetting.DS:end])
+                ct += 1
+            end
         end
-        push!(X, data[:,1:datasetting.DS:end])
-        push!(Xdot, ddata[:,1:datasetting.DS:end])
     end
     X = reduce(hcat, X)
     Xdot = reduce(hcat, Xdot)

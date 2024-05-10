@@ -108,7 +108,7 @@ end
 
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
-         with_samples=true)
+         with_samples=true, with_training_data=false, training_data=[])
     fig2 = Figure(size=(900,900), fontsize=35)
     ax2 = Axis(fig2[1,1],
         title=ax2title,
@@ -164,6 +164,11 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     Legend(fig2[2,:], [l1, l2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
             orientation=:horizontal, tellwidth=true, tellheight=true,
             framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
+
+    # Plot the training data
+    if with_training_data
+        scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
+    end
 
     return fig2
 end

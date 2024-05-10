@@ -15,8 +15,9 @@ import Distributions: Uniform
 import MatrixEquations: lyapc
 import Random: rand, rand!, shuffle
 import QuasiMonteCarlo
-import LiftAndLearn: operators, lifting, squareMatStates, cubeMatStates, invec, G2E
+import LiftAndLearn: operators, lifting, squareMatStates, cubeMatStates, G2E
 import Kronecker: ⊗
+import SparseArrays: SparseMatrixCSC
 
 include("doa.jl")
 include("intrusive.jl")

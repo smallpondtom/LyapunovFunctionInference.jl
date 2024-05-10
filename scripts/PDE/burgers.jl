@@ -149,12 +149,12 @@ end
 
 A, F = burgers.generateEPmatrix(burgers, burgers.μs[1])
 op_fom = LnL.operators(A=A, F=F)
-num_IC = 20
+num_IC = 1
 Xall = Vector{Matrix{Float64}}(undef, num_IC)
 Xdotall = Vector{Matrix{Float64}}(undef, num_IC)
 X_sample = nothing
 for i in 1:num_IC
-    ui = klgrf(burgers.x, 5, burgers.Omega[2], 1000)
+    ui = klgrf(burgers.x, 5, burgers.Omega[2], 100)
     states = burgers.semiImplicitEuler(A, F, burgers.t, ui)
     X_sample = states  # Save the last sample for later use
     tmp = states[:, 2:end]
@@ -189,26 +189,26 @@ op_int = LnL.intrusiveMR(op_fom, Vrmax, opinf_options)
 #####################################
 ## Compute the OpInf model
 #####################################
-op_inf = LnL.inferOp(X, zeros(Tdim_ds,1), zeros(Tdim_ds,1), Vrmax, Vrmax' * R, opinf_options)
+# op_inf = LnL.inferOp(X, zeros(Tdim_ds,1), zeros(Tdim_ds,1), Vrmax, Vrmax' * R, opinf_options)
 
 
 #####################################
 ## Generate new data for LyapInf
 #####################################
-Xall = Vector{Matrix{Float64}}(undef, LyapInf_IC[:n])
-Xdotall = Vector{Matrix{Float64}}(undef, LyapInf_IC[:n])
-ct = 1
-for a in LyapInf_IC[:a], b in LyapInf_IC[:b], c in LyapInf_IC[:c]
-    states = burgers.semiImplicitEuler(op_int.A, op_int.F, burgers.t, Vrmax' * LyapInf_IC[:f](a, b, c))
-    tmp = states[:, 2:end]
-    Xall[ct] = tmp[:, 1:DS:end]  # downsample data
-    tmp = (states[:, 2:end] - states[:, 1:end-1]) / burgers.Δt
-    Xdotall[ct] = tmp[:, 1:DS:end]  # downsample data
-    @info "(Loop #$ct) Generated training data for a = $a, b = $b, c = $c"
-    ct += 1
-end
-X_lf = reduce(hcat, Xall)
-R_lf = reduce(hcat, Xdotall)
+# Xall = Vector{Matrix{Float64}}(undef, LyapInf_IC[:n])
+# Xdotall = Vector{Matrix{Float64}}(undef, LyapInf_IC[:n])
+# ct = 1
+# for a in LyapInf_IC[:a], b in LyapInf_IC[:b], c in LyapInf_IC[:c]
+#     states = burgers.semiImplicitEuler(op_int.A, op_int.F, burgers.t, Vrmax' * LyapInf_IC[:f](a, b, c))
+#     tmp = states[:, 2:end]
+#     Xall[ct] = tmp[:, 1:DS:end]  # downsample data
+#     tmp = (states[:, 2:end] - states[:, 1:end-1]) / burgers.Δt
+#     Xdotall[ct] = tmp[:, 1:DS:end]  # downsample data
+#     @info "(Loop #$ct) Generated training data for a = $a, b = $b, c = $c"
+#     ct += 1
+# end
+# X_lf = reduce(hcat, Xall)
+# R_lf = reduce(hcat, Xdotall)
 
 
 #####################################
@@ -242,7 +242,7 @@ P_ = lyapc(op_int.A', R_)
 #####################################
 ## Intrusive LyapInf for OpInf model
 #####################################
-P_inf, Q_inf, cost, ∇cost = LFI.Int_LyapInf(op_inf, Vrmax' * X[:,1:ds2:end], int_lyapinf_options)
+# P_inf, Q_inf, cost, ∇cost = LFI.Int_LyapInf(op_inf, Vrmax' * X[:,1:ds2:end], int_lyapinf_options)
 
 #####################################
 ## Non-intrusive LyapInf
