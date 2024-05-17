@@ -7,7 +7,7 @@ export NonInt_LyapInf_options, NonInt_LyapInf
 - α::Real: Eigenvalue shift parameter for P
 - β::Real: Eigenvalue shift parameter for Q
 - δS::Real: Symmetricity tolerance for P
-- δJ::Real: Objective value tolerance for the optimization
+- δJ::Real: Gradient of objective value tolerance for the optimization
 - max_iter::Int: Maximum number of iterations for the optimization
 - opt_max_iter::Int: Maximum number of iterations for the solving for both P and Q in loop
 - extra_iter::Int: Number of extra iterations to run after the optimization has converged
@@ -54,9 +54,9 @@ options = NonInt_LyapInf_options(
     optimize_PandQ::String      = "P"      # Optimize both P and Q 
     HSL_lib_path::String        = "none"   # Path to the HSL library
 
-    @assert (optimize_PandQ in ["P", "both", "together"]) "Optimize P and Q options are: P, both, and together."
+    @assert (optimize_PandQ in ["P", "joint", "alternate"]) "Optimize P and Q options are: P, joint, and alternate."
     @assert (optimizer in ["ipopt", "Ipopt", "SCS"]) "Optimizer options are: Ipopt and SCS."
-    @assert !(optimizer == "SCS" && optimize_PandQ == "together") "SCS does not support optimizing P and Q together."
+    @assert !(optimizer == "SCS" && optimize_PandQ == "joint") "SCS does not support optimizing P and Q together."
 end
 
 
@@ -275,7 +275,7 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NonIn
     @variable(model, Z[1:n, 1:K])
     @constraint(
         model, 
-        Z .== 2.0 .*P*Xdot .- Q*X*X'*P*X .+ Q*X
+        Z .== 2.0*P*Xdot + Q*X - Q*PP*X3
     )
     @objective(model, Min, sum(Z.^2))
 
@@ -316,7 +316,7 @@ function NonInt_LyapInf(
     Q = isnothing(Qi) ? 1.0I(N) : Qi
     P = isnothing(Pi) ? 1.0I(N) : Pi
 
-    if options.optimize_PandQ == "both"
+    if options.optimize_PandQ == "alternate"
         for l in 1:options.opt_max_iter
             # Optimize for the P matrix
             P, Jzubov = optimize_P(X, Xdot, Q, options; Pi=Pi)
@@ -422,9 +422,9 @@ function NonInt_LyapInf(
         dimension:                           $(N)
         α:                                   $(options.α)
         """
-        return P, Q, Jzubov, Jzubov
+        return P, Q, Jzubov, nothing
 
-    elseif options.optimize_PandQ == "together"
+    elseif options.optimize_PandQ == "joint"
         # Optimize for the P matrix
         P, Q, Jzubov = optimize_PQ(X, Xdot, options; Pi=Pi, Qi=Qi)
         λ_P = eigen(P).values
@@ -447,7 +447,7 @@ function NonInt_LyapInf(
         α:                                   $(options.α)
         β:                                   $(options.β)
         """
-        return P, Q, Jzubov, Jzubov
+        return P, Q, Jzubov, nothing
     end
 end
 

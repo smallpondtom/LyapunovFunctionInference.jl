@@ -8,7 +8,7 @@ export Int_LyapInf_options, Int_LyapInf
 - `α::Real = 1e-4`: Eigenvalue shift parameter for P
 - `β::Real = 1e-4`: Eigenvalue shift parameter for Q
 - `δS::Real = 1e-5`: Symmetricity tolerance for P
-- `δJ::Real = 1e-3`: Objective value tolerance for the optimization
+- `δJ::Real = 1e-3`: Gradient of objective value tolerance for the optimization
 - `max_iter::Int = 100000`: Maximum number of iterations for the optimization
 - `opt_max_iter::Int = 100`: Maximum number of iterations for the solving for both P and Q in loop
 - `extra_iter::Int = 3`: Number of extra iterations to run after the optimization has converged
@@ -32,7 +32,7 @@ options = Int_LyapInf_options(
     α=1e-4,
     β=1e-4,
     δS=1e-5,
-    δJ=1e-3,
+    δ∇J=1e-3,
     max_iter=100000,
     opt_max_iter=100,
     extra_iter=3,
@@ -50,7 +50,7 @@ options = Int_LyapInf_options(
     α::Real                     = 1e-4     # Eigenvalue shift parameter for P
     β::Real                     = 1e-4     # Eigenvalue shift parameter for Q
     δS::Real                    = 1e-5     # Symmetricity tolerance for P
-    δJ::Real                    = 1e-3     # Objective value tolerance for the optimization
+    δJ::Real                    = 1e-3     # gradient of Objective value tolerance for the optimization
     max_iter::Int               = 100000   # Maximum number of iterations for the optimization
     opt_max_iter::Int           = 100      # Maximum number of iterations for the solving for both P and Q in loop
     extra_iter::Int             = 3        # Number of extra iterations to run after the optimization has converged
@@ -63,9 +63,9 @@ options = Int_LyapInf_options(
     is_cubic::Bool              = false    # If the system is cubic
 
     @assert (is_quad || is_cubic) "The system must be either quadratic, cubic, or both."
-    @assert (optimize_PandQ in ["P", "both", "together"]) "Optimize P and Q options are: P, both, and together."
+    @assert (optimize_PandQ in ["P", "joint", "alternate"]) "Optimize P and Q options are: P, joint, and alternate."
     @assert (optimizer in ["ipopt", "Ipopt", "SCS"]) "Optimizer options are: Ipopt and SCS."
-    @assert !(optimizer == "SCS" && optimize_PandQ == "together") "SCS does not support optimizing P and Q together."
+    @assert !(optimizer == "SCS" && optimize_PandQ == "joint") "SCS does not support optimizing P and Q together."
 end
 
 
@@ -514,7 +514,7 @@ function Int_LyapInf(
     Q = isnothing(Qi) ? 1.0I(N) : Qi
     P = isnothing(Pi) ? 1.0I(N) : Pi
 
-    if options.optimize_PandQ == "both"
+    if options.optimize_PandQ == "alternate"
         for l in 1:options.opt_max_iter
             # Optimize for the P matrix
             P, Jzubov = optimize_P(op, X, Q, options; Pi=Pi)
@@ -620,9 +620,9 @@ function Int_LyapInf(
         dimension:                           $(N)
         α:                                   $(options.α)
         """
-        return P, Q, Jzubov, Jzubov
+        return P, Q, Jzubov, nothing
 
-    elseif options.optimize_PandQ == "together"
+    elseif options.optimize_PandQ == "joint"
         # Optimize for the P matrix
         P, Q, Jzubov = optimize_PQ(op, X, options; Pi=Pi, Qi=Qi)
         λ_P = eigen(P).values
@@ -645,6 +645,6 @@ function Int_LyapInf(
         α:                                   $(options.α)
         β:                                   $(options.β)
         """
-        return P, Q, Jzubov, Jzubov
+        return P, Q, Jzubov, nothing
     end
 end

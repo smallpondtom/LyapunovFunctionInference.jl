@@ -49,7 +49,7 @@ SAVEDATA = false
 ops = Quad2D()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=10,              # number of initial conditions
+    num_ic=12,              # number of initial conditions
     ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                 # down-sampling
@@ -93,11 +93,12 @@ end
 ## Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.Int_LyapInf_options(
     extra_iter=3,
-    optimizer="SCS",
+    optimizer="Ipopt",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
+    opt_max_iter=10,
 )
 P1, Q, cost, ∇cost = LFI.Int_LyapInf(ops, X, lyapinf_options; Pi=1.0I(2))
 

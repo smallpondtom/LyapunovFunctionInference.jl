@@ -125,7 +125,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
     ypoints = yi:meshsize:yf
 
     data = [Vdot([x,y]) for x=xpoints, y=ypoints]
-    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:red)
     Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
     rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
 
@@ -161,14 +161,18 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
-    Legend(fig2[2,:], [l1, l2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
-            orientation=:horizontal, tellwidth=true, tellheight=true,
-            framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
 
     # Plot the training data
     if with_training_data
         scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
     end
+
+    elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=18, 
+                           points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
+
+    Legend(fig2[2,:], [l1, l2, elem_3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
+            orientation=:horizontal, tellwidth=true, tellheight=true,
+            framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
 
     return fig2
 end
@@ -176,7 +180,7 @@ end
 
 function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q",
-         with_unadjusted_level=false)
+         with_unadjusted_level=false, training_data=[], with_training_data=false)
     fig = Figure(size=(1800,1000))
 
     # LyapInf
@@ -232,6 +236,11 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     )
     streamplot!(ax1, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
 
+    # Plot the training data
+    if with_training_data
+        scatter!(ax1, training_data[1,:,1], training_data[2,:,1], color=:blue, alpha=0.6, markersize=7)
+    end
+
     # NI-LyapInf
     ax2 = Axis(fig[1,2],
         title=ax2title,
@@ -273,12 +282,19 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     line2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=6)
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
 
+    # Plot the training data
+    if with_training_data
+        scatter!(ax2, training_data[1,:,2], training_data[2,:,2], color=:blue, alpha=0.6, markersize=7)
+    end
+
+    elem = MarkerElement(color=:blue, marker=:circle, markersize=18, 
+                           points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
     if with_unadjusted_level
-        Legend(fig[2,:], [line1, line2, line3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"\mathcal{R}_{1}"],
-                orientation=:horizontal, tellwidth=true, tellheight=true,
+        Legend(fig[2,:], [line1, line2, line3, elem], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"\mathcal{S}_{1}",
+                L"training data$$"], orientation=:horizontal, tellwidth=true, tellheight=true,
                 framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
     else
-        Legend(fig[2,:], [line1, line2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
+        Legend(fig[2,:], [line1, line2, elem], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
                 orientation=:horizontal, tellwidth=true, tellheight=true,
                 framevisible=false, labelsize=50, linewidth=10, colgap=100, patchsize=(200,10))
     end
