@@ -167,7 +167,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
     end
 
-    elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=18, 
+    elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=20, 
                            points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
 
     Legend(fig2[2,:], [l1, l2, elem_3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
@@ -202,7 +202,7 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     ypoints = yi:meshsize:yf
 
     data = [Vdot1([x,y]) for x=xpoints, y=ypoints]
-    hm = heatmap!(ax1, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+    hm = heatmap!(ax1, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:red)
     rowsize!(fig.layout, 1, ax1.scene.viewport[].widths[2])
 
 
@@ -238,7 +238,7 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
 
     # Plot the training data
     if with_training_data
-        scatter!(ax1, training_data[1,:,1], training_data[2,:,1], color=:blue, alpha=0.6, markersize=7)
+        scatter!(ax1, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
     end
 
     # NI-LyapInf
@@ -254,7 +254,7 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     )
 
     data = [Vdot2([x,y]) for x=xpoints, y=ypoints]
-    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:red)
     Colorbar(fig[:, end+1], hm, label=L"\dot{V}(x) \leq 0", labelsize=38, ticklabelsize=32)
     rowsize!(fig.layout, 1, ax2.scene.viewport[].widths[2])
 
@@ -284,11 +284,11 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
 
     # Plot the training data
     if with_training_data
-        scatter!(ax2, training_data[1,:,2], training_data[2,:,2], color=:blue, alpha=0.6, markersize=7)
+        scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
     end
 
-    elem = MarkerElement(color=:blue, marker=:circle, markersize=18, 
-                           points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
+    elem = MarkerElement(color=:blue, marker=:circle, markersize=20, 
+                    points=Point2f[(0.1,0.5),(0.3,0.5),(0.5, 0.5),(0.7,0.5),(0.9, 0.5)])
     if with_unadjusted_level
         Legend(fig[2,:], [line1, line2, line3, elem], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"\mathcal{S}_{1}",
                 L"training data$$"], orientation=:horizontal, tellwidth=true, tellheight=true,
@@ -307,7 +307,8 @@ end
 # Plot the DoA results for 3D
 function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zrange;
          meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q",
-         with_streamplot=true, with_samples=true, animate=false)
+         with_streamplot=true, with_samples=true, animate=false,
+         with_training_data=false, training_data=[])
     fig2 = Figure(size=(1000,900), fontsize=20)
     ax2 = Axis3(fig2[1,1],
         title=ax2title,
@@ -365,7 +366,7 @@ function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zra
     # Plot the Minimal DoA with single radius
     a = maximum(Λ)
     a = sqrt(c_star/a)
-    mesh!(ax2, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5)
+    mesh!(ax2, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5, transparency=true)
 
     # Vector field of state trajectories
     if with_streamplot
@@ -377,6 +378,12 @@ function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zra
             ax2, f, xi..xf, yi..yf, zi..zf, arrow_size=0.08, colormap=:gray1,
             gridsize=(9,9),
         )
+    end
+
+    # Plot the training data
+    if with_training_data
+        scatter!(ax2, training_data[1,:], training_data[2,:], 
+                 training_data[3,:], color=:orange, alpha=0.6, markersize=7)
     end
 
     if animate
@@ -394,7 +401,8 @@ end
 
 # Plot the DoA results for 3D
 function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange, zrange;
-         meshsize=1e-2, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q", with_streamplot=true)
+         meshsize=1e-2, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q", with_streamplot=true,
+         with_training_data=false, training_data=[])
     fig = Figure(size=(1900,800))
 
     # LyapInf
@@ -437,8 +445,13 @@ function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, x
     # Plot the Minimal DoA with single radius
     a = maximum(Λ)
     a = sqrt(c_star1/a)
-    mesh!(ax1, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5)
+    mesh!(ax1, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5, transparency=true)
 
+    # Plot the training data
+    if with_training_data
+        scatter!(ax1, training_data[1,:], training_data[2,:], 
+                 training_data[3,:], color=:orange, alpha=0.6, markersize=7)
+    end
 
     # NI-LyapInf
     ax2 = Axis3(fig[1,2],
@@ -473,7 +486,13 @@ function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, x
     # Plot the Minimal DoA with single radius
     a = maximum(Λ)
     a = sqrt(c_star2/a)
-    mesh!(ax2, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5)
+    mesh!(ax2, Sphere(Point3f(0,0,0), a), color=:green, alpha=0.5, transparency=true)
+
+    # Plot the training data
+    if with_training_data
+        scatter!(ax2, training_data[1,:], training_data[2,:], 
+                 training_data[3,:], color=:orange, alpha=0.6, markersize=7)
+    end
 
     # Vector field of state trajectories
     if with_streamplot

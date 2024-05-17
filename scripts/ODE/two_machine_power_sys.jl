@@ -39,6 +39,7 @@ SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 # SAVEDATA = IMPORTDATA ? false : true
+FIXED_IC = true
 SAVEDATA = false
 
 
@@ -48,9 +49,9 @@ SAVEDATA = false
 f = TwoMachinePowerSystem()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=2,              # number of initial conditions
-    ti=0.0, tf=20.0,        # initial and final time
-    dt=0.001,               # time step
+    num_ic=5,              # number of initial conditions
+    ti=0.0, tf=10.0,        # initial and final time
+    dt=0.01,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="N"          # model type
@@ -58,14 +59,23 @@ datasetting = DataSetting(
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/two_machine_power_sys/X.csv", ',')
     global Xdot = readdlm("scripts/ODE/data/two_machine_power_sys/Xdot.csv", ',')
+# else
+#     while true
+#         global X, Xdot = try
+#             generate_data(datasetting, f)  # Generate the data
+#         catch 
+#             continue
+#         end
+#         break
+#     end
+# end
 else
-    while true
-        global X, Xdot = try
-            generate_data(datasetting, f)  # Generate the data
-        catch 
-            continue
-        end
-        break
+    if FIXED_IC
+        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
+        datasetting.ICs = [0.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        global X, Xdot = generate_data(datasetting, f)  # Generate the data
+    else
+        global X, Xdot = generate_data(datasetting, f)  # Generate the data
     end
 end
 
@@ -79,13 +89,13 @@ end
 ## Plot the data
 fig1 = Figure()
 ax = Axis(fig1[1, 1])
-tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS]
+tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS:end]
 lines!(ax, tspan, X[1,1:length(tspan)], color=:blue, linewidth=5)
 lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=5)
 hidedecorations!(ax)
 hidespines!(ax, :t, :r)
 display(fig1)
-save("scripts/ODE/plot/two_machine_power_sys/data.pdf", fig1)
+# save("scripts/ODE/plot/two_machine_power_sys/data.pdf", fig1)
 
 # Phase portrait
 fig1 = Figure()
@@ -94,7 +104,7 @@ lines!(ax, X[1,1:length(tspan)], X[2,1:length(tspan)], linewidth=5)
 hidedecorations!(ax)
 hidespines!(ax, :t, :r)
 display(fig1)
-save("scripts/ODE/plot/two_machine_power_sys/phase_portrait.pdf", fig1)
+# save("scripts/ODE/plot/two_machine_power_sys/phase_portrait.pdf", fig1)
 
 
 ## Compute the Lyapunov function using Non-Intrusive LyapInf
@@ -132,8 +142,9 @@ println("ρ_star = ", ρ_star2)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
-    heatmap_lb=-0.1, meshsize=1e-2, ax2title="NI-LyapInf",
-    with_samples=false, dims="N"
+    heatmap_lb=-3, meshsize=1e-2, ax2title="NI-LyapInf",
+    with_samples=false, dims="N",
+    with_training_data=true, training_data=X
 )
 display(fig11)
 display(fig12)
@@ -143,7 +154,7 @@ display(fig12)
 ρ_mc, fig13 = verify_doa(
     ρ_star2,
     (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
-    (-3,3), 5000; M=1.1, dim=datasetting.N
+    (-3,3), 5000; M=1.05, dim=datasetting.N
 )
 display(fig13)
 

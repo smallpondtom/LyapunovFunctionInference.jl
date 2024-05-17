@@ -98,7 +98,7 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
         PP = G2E(PP)  # convert to non-redundant
 
         @variable(model, Z[1:n, 1:K])
-        @constraint(model, c[i=1:K], Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
+        @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
         @objective(model, Min, sum(Z.^2))
 
         # Add constraints for positive definiteness:

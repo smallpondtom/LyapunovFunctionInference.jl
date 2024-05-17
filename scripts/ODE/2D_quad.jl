@@ -63,19 +63,6 @@ if IMPORTDATA
     global Xdot = readdlm("./scripts/ODE/data/2D_quad/Xdot.csv", ',')
 else
     if FIXED_IC
-        # Initial conditions
-        # datasetting.ICs = [ 
-        #     [1.0,1.0], 
-        #     [1.0,-1.0], 
-        #     [-4.0,4.0], 
-        #     [5.0,-1.0],
-        #     [-4.0,-3.0],
-        #     [-4.5,0.0],
-        #     [0.0,3.0],
-        #     [-1.0,3.0],
-        #     [3.0,3.0],
-        #     [-2.0,-2.0]
-        # ]
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
         datasetting.ICs = [4.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
@@ -183,7 +170,7 @@ fig13 = plot_cstar_convergence(c_all)
 fig14 = plot_doa_results(
     ops, c_star2, x_sample, P2, Vdot2, (-5,5), (-5,5);
     heatmap_lb=-30, meshsize=1e-2, ax2title="NI-LyapInf",
-    with_samples=false
+    with_samples=false, with_training_data=true, training_data=X
 )
 display(fig13)
 display(fig14)
@@ -206,7 +193,7 @@ display(fig16)
 ## Plot both LyapInf and NI-LyapInf on the same figure
 fig17 = plot_both_doa_results(
     ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5); 
-    heatmap_lb=-5, meshsize=1e-2,
+    heatmap_lb=-30, meshsize=1e-2, with_training_data=true, training_data=X
 )
 display(fig17)
 

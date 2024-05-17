@@ -39,6 +39,7 @@ SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 # SAVEDATA = IMPORTDATA ? false : true
+FIXED_IC = true
 SAVEDATA = false
 
 
@@ -49,18 +50,29 @@ SAVEDATA = false
 ops = Stable3D()  # Get the operators
 datasetting = DataSetting(
     N=3,                    # dimension
-    num_ic=2,              # number of initial conditions
-    ti=0.0, tf=10.0,         # initial and final time
-    dt=0.001,               # time step
+    num_ic=5,              # number of initial conditions
+    ti=0.0, tf=5.0,         # initial and final time
+    dt=0.01,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-2.0, 2.0),    # initial condition bounds
-    model_type="QC"         # model type
+    model_type="QC",         # model type
+    keep_unstable=false,
+    filter_tol=5,
 )
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/3D_cubic/X.csv", ',')
     global Xdot = readdlm("scripts/ODE/data/3D_cubic/Xdot.csv", ',')
 else
-    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    if FIXED_IC
+        ϕ = range(0, stop=π, length=datasetting.num_ic)
+        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
+        angles = vec(collect(Iterators.product(ϕ, θ)))
+        datasetting.ICs = [3 * [sin(ϕ)*cos(θ), sin(ϕ)*sin(θ), cos(ϕ)] for (ϕ, θ) in angles]
+        datasetting.num_ic = length(datasetting.ICs)
+        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    else
+        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    end
 end
 
 ## Save the data
@@ -108,7 +120,8 @@ fig31 = plot_cstar_convergence(c_all)
 fig32 = plot_doa_results_3D(
     ops, c_star1, x_sample, P1, Vdot1, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
     meshsize=2.5e-2, ax2title="Intrusive LyapInf: DoA", dims="QC",
-    with_streamplot=false, with_samples=false, animate=false
+    with_streamplot=false, with_samples=false, animate=false,
+    with_training_data=true, training_data=X
 )
 display(GLMakie.Screen(), fig31)
 display(GLMakie.Screen(), fig32)
@@ -151,7 +164,8 @@ fig33 = plot_cstar_convergence(c_all)
 fig34 = plot_doa_results_3D(
     ops, c_star2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
     meshsize=2.5e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="QC",
-    with_streamplot=false, with_samples=false, animate=false
+    with_streamplot=false, with_samples=false, animate=false,
+    with_training_data=true, training_data=X
 )
 display(GLMakie.Screen(), fig33)
 display(GLMakie.Screen(), fig34)
@@ -176,6 +190,7 @@ display(GLMakie.Screen(), fig35)
 fig36 = plot_both_doa_results_3D(
     ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3), (-3,3); 
     meshsize=1e-2, dims="QC", with_streamplot=false,
+    with_training_data=true, training_data=X
 )
 display(GLMakie.Screen(), fig36)
 

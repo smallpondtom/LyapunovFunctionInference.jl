@@ -39,6 +39,7 @@ SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 # SAVEDATA = IMPORTDATA ? false : true
+FIXED_IC = true
 SAVEDATA = false
 
 
@@ -50,22 +51,31 @@ datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=10,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
-    dt=0.001,               # time step
-    DS=100,                 # down-sampling
+    dt=0.01,               # time step
+    DS=1,                 # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="N"          # model type
 )
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/trig_exp/X.csv", ',')
     global Xdot = readdlm("scripts/ODE/data/trig_exp/Xdot.csv", ',')
+# else
+#     while true
+#         global X, Xdot = try
+#             generate_data(datasetting, f)  # Generate the data
+#         catch 
+#             continue
+#         end
+#         break
+#     end
+# end
 else
-    while true
-        global X, Xdot = try
-            generate_data(datasetting, f)  # Generate the data
-        catch 
-            continue
-        end
-        break
+    if FIXED_IC
+        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
+        datasetting.ICs = [1.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        global X, Xdot = generate_data(datasetting, f)  # Generate the data
+    else
+        global X, Xdot = generate_data(datasetting, f)  # Generate the data
     end
 end
 
@@ -78,7 +88,7 @@ end
 ## Plot the data
 fig1 = Figure()
 ax = Axis(fig1[1, 1])
-tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS]
+tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS:end]
 lines!(ax, tspan, X[1,1:length(tspan)], color=:blue, linewidth=2)
 lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=2)
 hidedecorations!(ax)
@@ -122,8 +132,9 @@ println("ρ_star = ", ρ_star2)
 fig11 = plot_cstar_convergence(c_all)
 fig12 = plot_doa_results(
     f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
-    heatmap_lb=-1e-1, meshsize=1e-2, ax2title="NI-LyapInf",
-    with_samples=false, dims="N"
+    heatmap_lb=-15, meshsize=1e-2, ax2title="NI-LyapInf",
+    with_samples=false, dims="N",
+    with_training_data=true, training_data=X
 )
 display(fig11)
 display(fig12)

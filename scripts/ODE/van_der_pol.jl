@@ -39,6 +39,7 @@ SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 # SAVEDATA = IMPORTDATA ? false : true
+FIXED_IC = false
 SAVEDATA = false
 
 
@@ -49,17 +50,25 @@ ops = VanDerPol_cubic(4.0)  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=10,              # number of initial conditions
-    ti=0.0, tf=10.0,        # initial and final time
+    ti=0.0, tf=5.0,        # initial and final time
     dt=0.001,               # time step
-    DS=1,                 # down-sampling
-    x0_bnds=(-1.0, 1.0),    # initial condition bounds
-    model_type="C"          # model type
+    DS=1,                   # down-sampling
+    x0_bnds=(-1.5, 1.5),    # initial condition bounds
+    model_type="C",         # model type
+    keep_unstable=false,
+    filter_tol=5,
 )
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/van_der_pol/X.csv", ',')
     global Xdot = readdlm("scripts/ODE/data/van_der_pol/Xdot.csv", ',')
 else
-    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    if FIXED_IC
+        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
+        datasetting.ICs = [0.2 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    else
+        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+    end
 end
 
 ## Save the data
@@ -107,7 +116,7 @@ fig21 = plot_cstar_convergence(c_all)
 fig22 = plot_doa_results(
     ops, c_star1, x_sample, P1, Vdot1, (-3.5,3.5), (-3.5,3.5);
     heatmap_lb=-100, meshsize=1e-2, ax2title="Intrusive LyapInf: DoA", dims="C",
-    with_samples=false
+    with_samples=false, with_training_data=true, training_data=X
 )
 display(fig21)
 display(fig22)
@@ -148,8 +157,8 @@ println("ρ_star = ", ρ_star2)
 fig23 = plot_cstar_convergence(c_all)
 fig24 = plot_doa_results(
     ops, c_star2, x_sample, P2, Vdot2, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-100, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="C",
-    with_samples=false
+    heatmap_lb=-100, meshsize=1e-2, ax2title="NI-LyapInf", dims="C",
+    with_samples=false, with_training_data=true, training_data=X
 )
 display(fig23)
 display(fig24)
@@ -172,7 +181,7 @@ display(fig26)
 ## Plot both LyapInf and NI-LyapInf on the same figure
 fig27 = plot_both_doa_results(
     ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3.5,3.5), (-3.5,3.5); 
-    heatmap_lb=-100, meshsize=1e-2, dims="C"
+    heatmap_lb=-100, meshsize=1e-2, dims="C", with_training_data=true, training_data=X
 )
 display(fig27)
 
