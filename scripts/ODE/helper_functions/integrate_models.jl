@@ -78,10 +78,13 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Funct
                     @info "Filter out unstable trajectory data.."
                     # filter out large values going to infinity
                     data = data[:,1:datasetting.DS:end]
-                    filter_indices = []
-                    for i in 1:datasetting.N
-                        append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
-                    end
+                    # filter_indices = []
+                    # for i in 1:datasetting.N
+                        # append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
+                    # end
+
+                    # Filter with infinity norm
+                    filter_indices = findall(vec(maximum(abs, data, dims=1)) .< datasetting.filter_tol)
                     filter_indices = filter_indices |> sort |> unique
                     @info "Number of filtered data points: $(length(filter_indices))."
                     push!(X, data[:, filter_indices])
@@ -108,10 +111,13 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.operators, Funct
                     @info "Filter out unstable trajectory data.."
                     # filter out large values going to infinity
                     data = data[:,1:datasetting.DS:end]
-                    filter_indices = []
-                    for i in 1:datasetting.N
-                        append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
-                    end
+                    # filter_indices = []
+                    # for i in 1:datasetting.N
+                    #     append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
+                    # end
+
+                    # Filter with infinity norm
+                    filter_indices = findall(vec(maximum(abs, data, dims=1)) .< datasetting.filter_tol)
                     filter_indices = filter_indices |> sort |> unique
                     @info "Number of filtered data points: $(length(filter_indices))."
                     push!(X, data[:, filter_indices])

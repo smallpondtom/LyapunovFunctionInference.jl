@@ -39,7 +39,7 @@ SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 # SAVEDATA = IMPORTDATA ? false : true
-FIXED_IC = false
+FIXED_IC = true
 SAVEDATA = false
 
 
@@ -50,13 +50,13 @@ ops = Quad2D()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=10,              # number of initial conditions
-    ti=0.0, tf=10.0,        # initial and final time
+    ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-5.0, 5.0),    # initial condition bounds
     model_type="Q",          # model type
     keep_unstable=false,
-    filter_tol = 10,
+    filter_tol=5,
 )
 if IMPORTDATA
     global X = readdlm("./scripts/ODE/data/2D_quad/X.csv", ',')
@@ -64,18 +64,20 @@ if IMPORTDATA
 else
     if FIXED_IC
         # Initial conditions
-        datasetting.ICs = [ 
-            [1.0,1.0], 
-            [1.0,-1.0], 
-            [-4.0,4.0], 
-            [5.0,-1.0],
-            [-4.0,-3.0],
-            [-4.5,0.0],
-            [0.0,3.0],
-            [-1.0,3.0],
-            [3.0,3.0],
-            [-2.0,-2.0]
-        ]
+        # datasetting.ICs = [ 
+        #     [1.0,1.0], 
+        #     [1.0,-1.0], 
+        #     [-4.0,4.0], 
+        #     [5.0,-1.0],
+        #     [-4.0,-3.0],
+        #     [-4.5,0.0],
+        #     [0.0,3.0],
+        #     [-1.0,3.0],
+        #     [3.0,3.0],
+        #     [-2.0,-2.0]
+        # ]
+        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
+        datasetting.ICs = [4.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
     else
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
