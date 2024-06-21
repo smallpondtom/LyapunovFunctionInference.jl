@@ -127,7 +127,7 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     -invec(inv((A ⊗ 1.0I(n)) + (1.0I(n) ⊗ A)) * vec(R), n, n)
         # )
 
-        # Custom/caligraphic P matrix (for the Frobenius norm)
+        # Custom/calligraphic P matrix (for the Frobenius norm)
         PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
         p = vec(P)
         for j = 1:n
@@ -212,7 +212,7 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     -invec(inv((A ⊗ 1.0I(n)) + (1.0I(n) ⊗ A)) * vec(R), n, n)
         # )
 
-        # Custom/caligraphic P matrix (for the Frobenius norm)
+        # Custom/calligraphic P matrix (for the Frobenius norm)
         PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
         p = vec(P)
         for j = 1:n
@@ -283,7 +283,7 @@ function optimize_Q(op::Operators, X::AbstractArray{T}, P::AbstractArray{T},
     F = op.F
     E = op.E
 
-    # Custom/caligraphic P matrix (for the Frobenius norm)
+    # Custom/calligraphic P matrix (for the Frobenius norm)
     PP = SparseMatrixCSC{Float64,Int64}(undef, n, n^3)
     p = vec(P)
     for j = 1:n
@@ -407,7 +407,7 @@ function optimize_PQ(op::Operators, X::AbstractArray{T}, options::Int_LyapInf_op
         set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
     end
 
-    # Custom/caligraphic P matrix (for the Frobenius norm)
+    # Custom/calligraphic P matrix (for the Frobenius norm)
     PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
     p = vec(P)
     for j = 1:n
