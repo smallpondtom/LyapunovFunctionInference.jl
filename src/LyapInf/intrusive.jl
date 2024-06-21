@@ -69,7 +69,7 @@ options = Int_LyapInf_options(
 end
 
 
-function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T}, 
+function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T}, 
         options::Int_LyapInf_options; Pi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
@@ -271,7 +271,7 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
 end
 
 
-function optimize_Q(op::operators, X::AbstractArray{T}, P::AbstractArray{T}, 
+function optimize_Q(op::Operators, X::AbstractArray{T}, P::AbstractArray{T}, 
         options::Int_LyapInf_options; Qi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
@@ -371,7 +371,7 @@ function optimize_Q(op::operators, X::AbstractArray{T}, P::AbstractArray{T},
 end
 
 
-function optimize_PQ(op::operators, X::AbstractArray{T}, options::Int_LyapInf_options; 
+function optimize_PQ(op::Operators, X::AbstractArray{T}, options::Int_LyapInf_options; 
         Pi=nothing, Qi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
@@ -495,7 +495,7 @@ end
 
 
 function Int_LyapInf(
-    op::operators,  # Linear and Quadratic operators
+    op::Operators,  # Linear and Quadratic operators
     X::AbstractArray{T},  # state trajectory data
     options::Int_LyapInf_options;   # Options for the optimization
     Pi=nothing,  # Initial P matrix for the optimization
