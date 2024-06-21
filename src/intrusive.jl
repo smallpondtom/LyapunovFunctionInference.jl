@@ -263,7 +263,8 @@ function optimize_P(op::operators, X::AbstractArray{T}, Q::AbstractArray{T},
         end
     end
     
-    # @constraint(model, X'*P*X .<= 1 - eps())
+    # Constraint for Lyapunov function 0 < V(x) < 1
+    # @constraint(model, c[i=1:K], X[:,i]'*P*X[:,i] <= 1 - eps())
     JuMP.optimize!(model)
     P_sol = value.(P)
     return P_sol, JuMP.objective_value(model)

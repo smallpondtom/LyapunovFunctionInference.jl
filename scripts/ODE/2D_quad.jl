@@ -49,14 +49,14 @@ SAVEDATA = false
 ops = Quad2D()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=12,              # number of initial conditions
+    num_ic=8,              # number of initial conditions
     ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-5.0, 5.0),    # initial condition bounds
     model_type="Q",          # model type
-    keep_unstable=false,
-    filter_tol=5,
+    keep_unstable=true,
+    filter_tol=10,
 )
 if IMPORTDATA
     global X = readdlm("./scripts/ODE/data/2D_quad/X.csv", ',')
