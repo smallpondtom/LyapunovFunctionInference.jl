@@ -90,8 +90,8 @@ lyapinf_options = LFI.Int_LyapInf_options(
 P1, Q, cost, ∇cost = LFI.Int_LyapInf(ops, X, lyapinf_options; Pi=1.0I(2))
 
 ## Compute the DoAs
-ρ_min, ρ_max = LFI.DoA(P1)
-ρ_est, _ = LFI.skp_stability_rad(P1, ops.A, ops.H; dims=(1,2))
+ρ_min, ρ_max = LFI.soa(P1)
+ρ_est, _ = LFI.skp_levelsurface(P1, ops.A, ops.H; dims=(1,2))
 
 ## Sample the maximum level c
 c_star1, c_all, x_sample = nothing, nothing, nothing
@@ -99,20 +99,10 @@ if SAMPLE
     V1(x) = x' * P1 * x
     Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.F * (x ⊘ x)
     c_star1, c_all, x_sample = LFI.doa_sampling(
-        V1,
-        Vdot1,
-        1e5, 2, (-5,5);
-        method="memory", history=true, n_strata=128, uniform_state_space=true
+        V1, Vdot1, 1e5, 2, (-5,5); method="memory", history=true
     )
 else
-    V1(x) = x' * P1 * x
-    Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.F * (x ⊘ x)
-    ∇V1(x) = 2 * x' * P1
-    ∇Vdot1(x) = 2 * (x' * ops.A + (x ⊗ x)' * ops.H) * P1 + 2 * x' * P1 * (ops.A + ops.H * (I ⊗ x + x ⊗ I))
-    c_star1, _ = LFI.LEDOA(
-        V1, Vdot1, ∇V1, ∇Vdot1, 2; linear_solver="ma86", verbose=true, 
-        HSL_lib_path=HSL_jll.libhsl_path, ci=1e2, xi=[10,10], δ=1
-    )
+    c_star1 = LFI.opt_maxlevelsurface(ops, P1, (1,2); verbose=true)
 end
 
 ## Print the results
