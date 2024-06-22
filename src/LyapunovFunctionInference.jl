@@ -6,7 +6,7 @@ module LyapunovFunctionInference
 
 using LinearAlgebra
 using DocStringExtensions
-using JuMP, Convex
+using JuMP
 using Ipopt, SCS, NLopt
 using Parameters
 using Enzyme

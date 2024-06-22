@@ -1,5 +1,6 @@
 include("skp_levelsurface.jl")
 include("sampling.jl")
+include("optimize.jl")
 
 export soa
 
