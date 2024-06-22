@@ -1,7 +1,7 @@
-export NonInt_LyapInf_options, NonInt_LyapInf
+export NILyapInf_options, nilyapinf
 
 """ 
-    Options for Non-Intrusive Lyapunov Function Inference (NonInt_LyapInf)
+    Options for Non-Intrusive Lyapunov Function Inference (NILyapInf)
 
 # Fields
 - α::Real: Eigenvalue shift parameter for P
@@ -24,7 +24,7 @@ export NonInt_LyapInf_options, NonInt_LyapInf
 
 # Examples
 ```julia
-options = NonInt_LyapInf_options(
+options = NILyapInf_options(
     α=1e-4,
     β=1e-4,
     δS=1e-5,
@@ -40,7 +40,7 @@ options = NonInt_LyapInf_options(
 )
 ```
 """
-@with_kw mutable struct NonInt_LyapInf_options 
+@with_kw mutable struct NILyapInf_options 
     α::Real                     = 1e-4     # Eigenvalue shift parameter for P
     β::Real                     = 1e-4     # Eigenvalue shift parameter for Q
     δS::Real                    = 1e-5     # Symmetricity tolerance for P
@@ -61,7 +61,7 @@ end
 
 
 function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArray{T}, 
-        options::NonInt_LyapInf_options; Pi=nothing) where {T<:Real}
+        options::NILyapInf_options; Pi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
@@ -146,7 +146,7 @@ end
 
 
 function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArray{T}, 
-        options::NonInt_LyapInf_options; Qi=nothing) where {T<:Real}
+        options::NILyapInf_options; Qi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
@@ -226,7 +226,7 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
 end
 
 
-function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NonInt_LyapInf_options; 
+function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILyapInf_options; 
         Pi=nothing, Qi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
@@ -295,10 +295,10 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NonIn
 end
 
 
-function NonInt_LyapInf(
+function nilyapinf(
     X::AbstractArray{T},  # state trajectory data
     Xdot::AbstractArray{T},  # state trajectory derivative data
-    options::NonInt_LyapInf_options;   # Options for the optimization
+    options::NILyapInf_options;   # Options for the optimization
     Pi=nothing,  # Initial P matrix for the optimization
     Qi=nothing   # Initial Q matrix for the optimization
 ) where {T<:Real}
@@ -338,7 +338,7 @@ function NonInt_LyapInf(
             ∇Jzubov = abs(Jzubov - Jzubov_lm1) 
 
             # Logging
-            @info """[NonInt_LyapInf Iteration $l: Alternating Optimization of P and Q]
+            @info """[NILyapInf Iteration $l: Alternating Optimization of P and Q]
             Objective value:                     $(Jzubov)
             Gradient of Objective value:         $(∇Jzubov)
             ||P - P'||_F:                        $(diff_P)
@@ -414,7 +414,7 @@ function NonInt_LyapInf(
         diff_P = norm(P - P', 2)
 
         # Logging
-        @info """[NonInt_LyapInf: Optimize P only]
+        @info """[NILyapInf: Optimize P only]
         Objective value:                     $(Jzubov)
         ||P - P'||_F:                        $(diff_P)
         eigenvalues of P:                    $(round.(λ_P; sigdigits=4))
@@ -435,7 +435,7 @@ function NonInt_LyapInf(
         diff_Q = norm(Q - Q', 2)
 
         # Logging
-        @info """[NonInt_LyapInf: Optimize P and Q together]
+        @info """[NILyapInf: Optimize P and Q together]
         Objective value:                     $(Jzubov)
         ||P - P'||_F:                        $(diff_P)
         ||Q - Q'||_F:                        $(diff_Q)

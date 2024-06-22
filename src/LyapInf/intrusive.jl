@@ -1,8 +1,8 @@
-export Int_LyapInf_options, Int_LyapInf
+export LyapInf_options, lyapinf
 
 
 """ 
-    Options for Intrusive Lyapunov Function Inference (Int_LyapInf)
+    Options for Intrusive Lyapunov Function Inference (LyapInf)
 
 # Fields
 - `α::Real = 1e-4`: Eigenvalue shift parameter for P
@@ -28,7 +28,7 @@ export Int_LyapInf_options, Int_LyapInf
 
 # Example
 ```julia
-options = Int_LyapInf_options(
+options = LyapInf_options(
     α=1e-4,
     β=1e-4,
     δS=1e-5,
@@ -46,7 +46,7 @@ options = Int_LyapInf_options(
 )
 ```
 """
-@with_kw mutable struct Int_LyapInf_options 
+@with_kw mutable struct LyapInf_options 
     α::Real                     = 1e-4     # Eigenvalue shift parameter for P
     β::Real                     = 1e-4     # Eigenvalue shift parameter for Q
     δS::Real                    = 1e-5     # Symmetricity tolerance for P
@@ -70,7 +70,7 @@ end
 
 
 function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T}, 
-        options::Int_LyapInf_options; Pi=nothing) where {T<:Real}
+        options::LyapInf_options; Pi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     X2 = options.is_quad ? squareMatStates(X) : 0.0
@@ -272,7 +272,7 @@ end
 
 
 function optimize_Q(op::Operators, X::AbstractArray{T}, P::AbstractArray{T}, 
-        options::Int_LyapInf_options; Qi=nothing) where {T<:Real}
+        options::LyapInf_options; Qi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     X2 = options.is_quad ? squareMatStates(X) : 0.0
@@ -371,7 +371,7 @@ function optimize_Q(op::Operators, X::AbstractArray{T}, P::AbstractArray{T},
 end
 
 
-function optimize_PQ(op::Operators, X::AbstractArray{T}, options::Int_LyapInf_options; 
+function optimize_PQ(op::Operators, X::AbstractArray{T}, options::LyapInf_options; 
         Pi=nothing, Qi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
@@ -494,10 +494,10 @@ function optimize_PQ(op::Operators, X::AbstractArray{T}, options::Int_LyapInf_op
 end
 
 
-function Int_LyapInf(
+function lyapinf(
     op::Operators,  # Linear and Quadratic operators
     X::AbstractArray{T},  # state trajectory data
-    options::Int_LyapInf_options;   # Options for the optimization
+    options::LyapInf_options;   # Options for the optimization
     Pi=nothing,  # Initial P matrix for the optimization
     Qi=nothing   # Initial Q matrix for the optimization
 ) where {T<:Real}
@@ -537,7 +537,7 @@ function Int_LyapInf(
             ∇Jzubov = abs(Jzubov - Jzubov_lm1) 
 
             # Logging
-            @info """[Int_LyapInf Iteration $l: Alternating Optimization of P and Q]
+            @info """[LyapInf Iteration $l: Alternating Optimization of P and Q]
             Objective value:                     $(Jzubov)
             Gradient of Objective value:         $(∇Jzubov)
             ||P - P'||_F:                        $(diff_P)
@@ -613,7 +613,7 @@ function Int_LyapInf(
         diff_P = norm(P - P', 2)
 
         # Logging
-        @info """[Int_LyapInf: Optimize P only]
+        @info """[LyapInf: Optimize P only]
         Objective value:                     $(Jzubov)
         ||P - P'||_F:                        $(diff_P)
         eigenvalues of P:                    $(round.(λ_P; sigdigits=4))
@@ -634,7 +634,7 @@ function Int_LyapInf(
         diff_Q = norm(Q - Q', 2)
 
         # Logging
-        @info """[Int_LyapInf: Optimize P and Q together]
+        @info """[LyapInf: Optimize P and Q together]
         Objective value:                     $(Jzubov)
         ||P - P'||_F:                        $(diff_P)
         ||Q - Q'||_F:                        $(diff_Q)
