@@ -24,8 +24,8 @@ N. Sawant, B. Kramer, and B. Peherstorfer, “Physics-informed regularization an
 for learning stable reduced models from data with operator inference,” Computer Methods in Applied 
 Mechanics and Engineering, vol. 404, p. 115836, Feb. 2023, doi: 10.1016/j.cma.2022.115836.
 """
-function skp_levelsurface(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::AbstractArray{T}=[],
-                   Ghat::AbstractArray{T}=[]; dims::Tuple=(1,2)) where T<:Real
+function skp_levelsurface(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::AbstractArray{T}=T[],
+                   Ghat::AbstractArray{T}=T[]; dims::Tuple=(1,2)) where T<:Real
     if (2 in dims) && (3 in dims)
         @assert !isempty(Hhat) && !isempty(Ghat) "Hhat and Ghat must be provided for quadratic-cubic system."
         Q = -(Ahat' * P + P * Ahat)

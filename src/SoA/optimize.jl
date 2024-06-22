@@ -43,22 +43,22 @@ function opt_quad_maxlevelsurface(H::AbstractArray{T}, P::AbstractArray{T}, R::A
     # Construct the parameterized expression
     d2 = Int(n^2*(n-1)/2)
     JuMP.@variable(model, μ[1:d2])
-    Stilde = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef,n,n,n)
+    Stilde = [SparseMatrixCSC{JuMP.AffExpr,Int64}(undef,n,n) for _ in 1:n]
     ct = 0  # counter
     for i in 1:n, k in i+1:n
         ct += 1 # increment counter
-        Stilde[:,k,i] .= μ[(ct-1)*n+1:ct*n]
-        Stilde[:,i,k] .= -Stilde[:,k,i]
+        Stilde[i][:,k] .+= μ[(ct-1)*n+1:ct*n]
+        Stilde[k][:,i] .= -Stilde[i][:,k]
     end
 
     # Construct the parameterized Ψ2 matrix
-    Ψ2 = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef,n^2,n)
+    Ψ2 = SparseMatrixCSC{JuMP.AffExpr,Int64}(undef,n^2,n)
     for i in 1:n
-        Ψ2[(i-1)*n:i*n,i,:] .= (Htilde[:,:,i] + Stilde[:,:,i])' * P + P * (Htilde[:,:,i] + Stilde[:,:,i])
+        Ψ2[(i-1)*n+1:i*n,:] .= (Htilde[:,:,i] + Stilde[i][:,:])' * P + P * (Htilde[:,:,i] + Stilde[i][:,:])
     end
 
     # Define the objective
-    J2 = (Pf ⊗ Rf) \ Ψ2 / Rf'
+    J2 = ((Pf ⊗ Rf) \ Ψ2) / Rf'
 
     # Define the optimization problem
     JuMP.@variable(model, t)
@@ -80,16 +80,15 @@ function opt_maxlevelsurface(op::Operators, P::AbstractArray{<:Real}, dims::Tupl
                              max_iter=1000, verbose=false)
     # Compute the R matrix from the Lyapunov equation
     R = -(op.A' * P + P * op.A)
-    if (2 in dims) && (3 in dims)
+    if (2 in dims) && (3 in dims)  # Quadratic-Cubic system
 
-    elseif (2 in dims) && !(3 in dims)
+    elseif (2 in dims) && !(3 in dims)  # Quadratic system
         # Compute the maximum level surface
         cstar = opt_quad_maxlevelsurface(op.H, P, R; max_iter=max_iter, verbose=verbose)
-    elseif !(2 in dims) && (3 in dims)
+    elseif !(2 in dims) && (3 in dims)  # Cubic system
 
     else
         error("Invalid dimensions. Support only for quadratic and cubic systems.")
     end
-
     return cstar
 end
