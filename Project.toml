@@ -4,7 +4,6 @@ authors = ["smallpondtom <tkoike45@gmail.com>"]
 version = "0.1.0"
 
 [deps]
-Convex = "f65535da-76fb-5f13-bab9-19810c17039a"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
