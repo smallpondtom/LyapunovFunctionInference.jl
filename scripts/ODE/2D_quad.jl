@@ -32,21 +32,22 @@ include("helper_functions/integrate_models.jl")  # load this before visualizatio
 include("helper_functions/visualization.jl")
 
 
-##########
-## CONSTS
-##########
-SAMPLE = true
+#############
+## CONSTANTS
+#############
+SAMPLE = false
 SAVEFIG = true
-IMPORTDATA = false  # To reproduce the results in paper, set this to true
-# SAVEDATA = IMPORTDATA ? false : true
+SAVEDATA = false    # To reproduce the results in paper, set this to FALSE
+IMPORTDATA = false  # To reproduce the results in paper, set this to TRUE
 FIXED_IC = true
-SAVEDATA = false
 
 
-########
-## Main
-########
+#################
+## Generate Data
+#################
 ops = Quad2D()  # Get the operators
+
+# Define the data settings
 datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=8,              # number of initial conditions
@@ -56,8 +57,10 @@ datasetting = DataSetting(
     x0_bnds=(-5.0, 5.0),    # initial condition bounds
     model_type="Q",          # model type
     keep_unstable=true,
-    filter_tol=10,
+    filter_tol=5,
 )
+
+# Import or generate data depending on the constants
 if IMPORTDATA
     global X = readdlm("./scripts/ODE/data/2D_quad/X.csv", ',')
     global Xdot = readdlm("./scripts/ODE/data/2D_quad/Xdot.csv", ',')
@@ -77,8 +80,11 @@ if SAVEDATA
     writedlm("./scripts/ODE/data/2D_quad/Xdot.csv", Xdot, ",")
 end
 
-## Compute the Lyapunov Function using the intrusive LyapInf
-lyapinf_options = LFI.Int_LyapInf_options(
+###############################
+## Infer the Lyapunov function
+###############################
+# Compute the Lyapunov Function using the intrusive LyapInf
+lyapinf_options = LFI.LyapInf_options(
     extra_iter=3,
     optimizer="Ipopt",
     ipopt_linear_solver="ma86",
@@ -87,43 +93,61 @@ lyapinf_options = LFI.Int_LyapInf_options(
     HSL_lib_path=HSL_jll.libhsl_path,
     opt_max_iter=10,
 )
-P1, Q, cost, ∇cost = LFI.Int_LyapInf(ops, X, lyapinf_options; Pi=1.0I(2))
+P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Pi=1.0I(2))
 
-## Compute the DoAs
-ρ_min, ρ_max = LFI.soa(P1)
-ρ_est, _ = LFI.skp_levelsurface(P1, ops.A, ops.H; dims=(1,2))
 
-## Sample the maximum level c
-c_star1, c_all, x_sample = nothing, nothing, nothing
-if SAMPLE
-    V1(x) = x' * P1 * x
-    Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.F * (x ⊘ x)
-    c_star1, c_all, x_sample = LFI.doa_sampling(
+##############################
+## Compute the level surfaces
+##############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P1)  # min and max ellipsoid radius
+ρskp, _ = LFI.skp_levelsurface(P1, ops.A, ops.H; dims=(1,2))  # SKP level surface
+
+
+##############################
+## Optimize the level surface
+##############################
+cstar1, call, x_sample = nothing, nothing, nothing
+V1(x) = x' * P1 * x  # Lyapunov function
+Vdot1(x) = 2*x' * P1 * ops.A * x + 2*x' * P1 * ops.F * (x ⊘ x)  # Lyapunov derivative
+if SAMPLE  # Sample the maximum level c
+    cstar1, call, x_sample = LFI.sample_maxlevelsurface(
         V1, Vdot1, 1e5, 2, (-5,5); method="memory", history=true
     )
-else
-    c_star1 = LFI.opt_maxlevelsurface(ops, P1, (1,2); verbose=true)
+else  # Optimize the maximum level c
+    cstar1 = LFI.opt_maxlevelsurface(ops, P1, (1,2); verbose=true)
 end
 
-## Print the results
-ρ_star1 = sqrt(c_star1) * ρ_min
-println("c_star1 = ", c_star1)
-println("ρ_est = ", ρ_est)
-println("ρ_min = ", ρ_min)
-println("ρ_star = ", ρ_star1)
+# Print the results
+ρstar1 = sqrt(cstar1) * ρmin  # optimized level surface
+println("Optimal max level surface: ", cstar1)
+println("SKP stability radius: ", ρskp)
+println("Non-optimized stability radius from LyapInf: ", ρmin)
+println("Optimal max stability radius from LyapInf: ", ρstar1)
 
-## Plot c convergence and DoAs for intrusive method
-fig11 = plot_cstar_convergence(c_all)
+
+###############################################################
+## Plot level surface convergence and SoA for intrusive method
+###############################################################
+if SAMPLE
+    fig11 = plot_cstar_convergence(c_all)
+    display(fig11)
+end
 fig12 = plot_doa_results(
-    ops, c_star1, x_sample, P1, Vdot1, (-5,5), (-5,5);
+    ops, cstar1, x_sample, P1, Vdot1, (-5,5), (-5,5);
     heatmap_lb=-30, meshsize=1e-2, ax2title="LyapInf",
-    with_samples=false, with_training_data=true, training_data=X
+    with_samples=false, with_training_data=true, training_data=X,
+    analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
+    band=(-5:0.1:5, -5 * ones(length(-5:0.1:5)), 
+          vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5))),
+    with_Vdot_area=false,
 )
-display(fig11)
 display(fig12)
 
-## Compute the Lyapunov function using Non-Intrusive LyapInf
-lyapinf_options = LFI.NonInt_LyapInf_options(
+
+#########################
+## Non-Intrusive LyapInf
+#########################
+lyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
     optimizer="ipopt",
     ipopt_linear_solver="ma86",
@@ -131,77 +155,112 @@ lyapinf_options = LFI.NonInt_LyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.NonInt_LyapInf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 
 
-## Compute the DoAs
-ρ_min, ρ_max = LFI.DoA(P2)
-ρ_est, _ = LFI.skp_stability_rad(P2, ops.A, ops.H; dims=(1,2))
+##############################
+## Compute the level surfaces
+##############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, ops.H; dims=(1,2))
 
-## Sample the maximum level c
+
+##############################
+## Optimize the level surface
+##############################
+cstar2, call, x_sample = nothing, nothing, nothing
 V2 = (x) -> x' * P2 * x
 Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x)
-c_star2, c_all, x_sample = LFI.doa_sampling(
-    V2,
-    Vdot2,
-    1e5, 2, (-5,5);
-    method="memory", history=true, n_strata=8, uniform_state_space=true
-)
+if SAMPLE
+    cstar2, call, x_sample = LFI.doa_sampling(
+        V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true,
+    )
+else
+    cstar2 = LFI.opt_maxlevelsurface(ops, P2, (1,2); verbose=true)
+end
 
-## Print the results
-ρ_star2 = sqrt(c_star2) * ρ_min
-println("c_star1 = ", c_star2)
-println("ρ_est = ", ρ_est)
-println("ρ_min = ", ρ_min)
-println("ρ_star = ", ρ_star2)
+# Print the results
+ρstar2 = sqrt(cstar2) * ρmin  # optimized level surface
+println("Optimal max level surface: ", cstar2)
+println("SKP stability radius: ", ρskp)
+println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
+println("Optimal max stability radius from NI-LyapInf: ", ρstar2)
 
-## Plot c convergence and DoAs for non-intrusive method
-fig13 = plot_cstar_convergence(c_all)
+
+####################################################################
+## Plot level surface convergence and SoAs for non-intrusive method
+####################################################################
+if SAMPLE
+    fig13 = plot_cstar_convergence(call)
+    display(fig13)
+end
 fig14 = plot_doa_results(
-    ops, c_star2, x_sample, P2, Vdot2, (-5,5), (-5,5);
+    ops, cstar2, x_sample, P2, Vdot2, (-5,5), (-5,5);
     heatmap_lb=-30, meshsize=1e-2, ax2title="NI-LyapInf",
-    with_samples=false, with_training_data=true, training_data=X
+    with_samples=false, with_training_data=true, training_data=X,
+    analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
+    band=(-5:0.1:5, -5 * ones(length(-5:0.1:5)), 
+          vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5))),
+    with_Vdot_area=false,
 )
-display(fig13)
 display(fig14)
 
-## Plot the comparison of intrusive and non-intrusive methods
+
+###############################################
+## Plot the comparison of LyapInf & NILyapInf
+###############################################
 fig15 = plot_doa_comparison_results(
-    ops.A, ops.F, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5), ρ_est; 
+    ops.A, ops.F, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5), ρskp; 
     heatmap_lb=-5, meshsize=1e-2
 )
 display(fig15)
 
-## Verify the DoA using Monte Carlo
+
+####################################
+## Verify the SoA using Monte Carlo
+####################################
 ρ_mc, fig16 = verify_doa(
-    ρ_star1, ρ_star2, ρ_est, 
+    ρstar1, ρstar2, ρskp, 
     ([ops.A, ops.F], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
     (-5,5), 5000; M=1.0, dim=datasetting.N
 )
 display(fig16)
 
-## Plot both LyapInf and NI-LyapInf on the same figure
+
+######################################################
+## Plot both LyapInf and NILyapInf on the same figure
+######################################################
 fig17 = plot_both_doa_results(
-    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5); 
+    ops, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5); 
     heatmap_lb=-30, meshsize=1e-2, with_training_data=true, training_data=X
 )
 display(fig17)
 
 
-## Plot both LyapInf and NI-LyapInf with unadjusted surface level
+#################################################################
+## Plot both LyapInf and NILyapInf with unadjusted surface level
+#################################################################
 fig18 = plot_both_doa_results(
-    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-10,10), (-10,10); 
+    ops, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-10,10), (-10,10); 
     heatmap_lb=-50, meshsize=1e-2, with_unadjusted_level=true
 )
 display(fig18)
 
-## Convergence animation
-indices = vcat(1:100, 101:2:200, 201:5:400, 401:100:10000, 10001:1000:length(c_all))
-convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-5,5), (-5,5); 
-    heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf", 
-    anim_fname="scripts/ODE/plot/2D_quad/level_convergence.mp4")
 
+#########################
+## Convergence animation
+#########################
+if SAMPLE 
+    indices = vcat(1:100, 101:2:200, 201:5:400, 401:100:10000, 10001:1000:length(c_all))
+    convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-5,5), (-5,5); 
+        heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf", 
+        anim_fname="scripts/ODE/plot/2D_quad/level_convergence.mp4")
+end
+
+
+####################
 ## Save the figures
+####################
 if SAVEFIG
     save("scripts/ODE/plot/2D_quad/intrusive.png", fig12)
     save("scripts/ODE/plot/2D_quad/nonintrusive.png", fig14)
