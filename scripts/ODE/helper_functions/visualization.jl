@@ -108,73 +108,96 @@ end
 
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
-         with_samples=true, with_training_data=false, training_data=[])
-    fig2 = Figure(size=(900,900), fontsize=35)
-    ax2 = Axis(fig2[1,1],
-        title=ax2title,
-        xlabel=L"x_1",
-        ylabel=L"x_2",
-        xlabelsize=35,
-        ylabelsize=35,
-        aspect=DataAspect()
-    )
-    # Heatmap to show area where Vdot <= 0
-    xi, xf = xrange[1], xrange[2]
-    yi, yf = yrange[1], yrange[2]
-    xpoints = xi:meshsize:xf
-    ypoints = yi:meshsize:yf
+         with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
+         band=(), with_Vdot_area=true)
+    with_theme(theme_latexfonts()) do
+        figsize = with_Vdot_area ? (900,900) : (625,800)
+        fig2 = Figure(size=figsize, fontsize=35)
+        ax2 = Axis(fig2[1,1],
+            title=ax2title,
+            xlabel=L"x_1",
+            ylabel=L"x_2",
+            xlabelsize=35,
+            ylabelsize=35,
+            aspect=DataAspect(),
+            limits=(xrange..., yrange...)
+        )
+        # Heatmap to show area where Vdot <= 0
+        xi, xf = xrange[1], xrange[2]
+        yi, yf = yrange[1], yrange[2]
+        xpoints = xi:meshsize:xf
+        ypoints = yi:meshsize:yf
 
-    data = [Vdot([x,y]) for x=xpoints, y=ypoints]
-    hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:red)
-    Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
-    rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
 
-    # Scatter plot of Monte Carlo samples
-    if with_samples
-        scatter!(ax2, x_sample[1,:], x_sample[2,:], color=:red, alpha=0.6)
+        # Plot the analytical DoA if provided
+        if !isnothing(analytical_doa)
+            lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
+            band!(ax2, band[1], band[2], band[3], color=(:green, 0.5))
+            bd = [PolyElement(color=(:green,0.5), strokecolor=:transparent, strokewidth=1),
+            LineElement(color=:green, linestyle=:solid)]
+        end
+
+        if with_Vdot_area
+            data = [Vdot([x,y]) for x=xpoints, y=ypoints]
+            hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+            Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
+            rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
+        end
+
+        # Scatter plot of Monte Carlo samples
+        if with_samples
+            scatter!(ax2, x_sample[1,:], x_sample[2,:], color=:red, alpha=0.6)
+        end
+
+        # Plot the Lyapunov function ellipse
+        α = range(0, 2π, length=1000)
+        Λ, V = eigen(P)
+        a = sqrt(c_star/Λ[1])
+        b = sqrt(c_star/Λ[2])
+        M(u) = [a*cos(u), b*sin(u)]    # ellipse
+        RM(u) = V * M.(u)      # rotated ellipsoid
+        xyα = reduce(hcat, RM.(α))
+        l1 = lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=5)
+
+        # __old__ way to plot ellipse
+        # θ = acos(dot(V[:,1], [1,0]) / (norm(V[:,1])))
+        # xα = (α) -> sqrt(c_star/Λ[1])*cos(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*sin(θ)*sin.(α)
+        # yα = (α) -> -sqrt(c_star/Λ[1])*sin(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*cos(θ)*sin.(α)
+        # lines!(ax2, xα(α), yα(α), label="", color=:black, linewidth=2)
+
+        # Plot the Minimal DoA with single radius
+        xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
+        yβ = (β) -> sqrt(c_star/maximum(Λ))*sin.(β)
+        l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=5)
+
+        # Vector field of state trajectories
+        f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
+            (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
+            (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+        )
+        streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
+
+        # Plot the training data
+        if with_training_data
+            scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
+        end
+
+
+        elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=20, 
+                            points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
+
+        if isnothing(analytical_doa)
+            Legend(fig2[2,:], [l1, l2, elem_3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
+                    orientation=:horizontal, tellwidth=true, tellheight=true,
+                    framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
+        else
+            Legend(fig2[2,:], [l1, l2, elem_3, bd], 
+                    [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$", L"Analytical DoA$$"],
+                    orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=2, 
+                    framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
+        end
+        return fig2
     end
-
-    # Plot the Lyapunov function ellipse
-    α = range(0, 2π, length=1000)
-    Λ, V = eigen(P)
-    a = sqrt(c_star/Λ[1])
-    b = sqrt(c_star/Λ[2])
-    M(u) = [a*cos(u), b*sin(u)]    # ellipse
-    RM(u) = V * M.(u)      # rotated ellipsoid
-    xyα = reduce(hcat, RM.(α))
-    l1 = lines!(ax2, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=5)
-
-    # __old__ way to plot ellipse
-    # θ = acos(dot(V[:,1], [1,0]) / (norm(V[:,1])))
-    # xα = (α) -> sqrt(c_star/Λ[1])*cos(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*sin(θ)*sin.(α)
-    # yα = (α) -> -sqrt(c_star/Λ[1])*sin(θ)*cos.(α) .+ sqrt(c_star/Λ[2])*cos(θ)*sin.(α)
-    # lines!(ax2, xα(α), yα(α), label="", color=:black, linewidth=2)
-
-    # Plot the Minimal DoA with single radius
-    xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
-    yβ = (β) -> sqrt(c_star/maximum(Λ))*sin.(β)
-    l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=5)
-
-    # Vector field of state trajectories
-    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
-        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
-        (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
-    )
-    streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
-
-    # Plot the training data
-    if with_training_data
-        scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
-    end
-
-    elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=20, 
-                           points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
-
-    Legend(fig2[2,:], [l1, l2, elem_3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
-            orientation=:horizontal, tellwidth=true, tellheight=true,
-            framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
-
-    return fig2
 end
 
 
