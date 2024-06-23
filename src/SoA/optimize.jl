@@ -1,6 +1,3 @@
-export opt_maxlevelsurface
-
-
 function affinelinear_quad(H::AbstractArray{<:Real})
     n = size(H,1)
     Htilde = zeros(n,n,n)

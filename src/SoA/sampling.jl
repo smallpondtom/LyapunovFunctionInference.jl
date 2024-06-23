@@ -1,6 +1,3 @@
-export sample_maxlevelsurface
-
-
 function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, 
         state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history=false)
     c_hat_star = Inf
