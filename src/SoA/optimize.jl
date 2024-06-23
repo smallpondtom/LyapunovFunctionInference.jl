@@ -82,7 +82,7 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
     Pf = cholesky(P).L
     Rf = cholesky(R).L
 
-    # Compute the affine-linear representation of the quadratic term
+    # Compute the affine-linear representation of the cubic term
     Gtilde = affinelinear_cubic(G)
 
     # Define the optimization model
