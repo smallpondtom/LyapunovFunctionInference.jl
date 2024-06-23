@@ -2,10 +2,13 @@ include("skp_levelsurface.jl")
 include("sampling.jl")
 include("optimize.jl")
 
-export soa
+export minmax_ellipsoid_radius
+export sample_maxlevelsurface
+export opt_maxlevelsurface
+
 
 """
-    soa(P::AbstractArray{T}) where T
+    minmax_ellipsoid_radius(P::AbstractArray{T}) where T
 
 Compute the domain of attraction using inferred quadratic Lyapunov function 
 matrix P.
@@ -14,10 +17,10 @@ matrix P.
 * `P::AbstractArray{T}`: quadratic Lyapunov function matrix
 
 # Returns
-* `rmin::Float64`: minimum radius of the domain of attraction
-* `rmax::Float64`: maximum radius of the domain of attraction
+* `rmin::Float64`: minimum radius of the P matrix (ellipsoid)
+* `rmax::Float64`: maximum radius of the P matrix (ellipsoid)
 """
-function soa(P::AbstractArray{T}) where T
+function minmax_ellipsoid_radius(P::AbstractArray{T}) where T
     λmin = (abs ∘ eigmin)(P) 
     λmax = (abs ∘ eigmax)(P)
     rmax = 1 / sqrt(λmin)

@@ -16,8 +16,8 @@ Sawant, Kramer, and Peherstorfer (SKP).
 * `dims::Tuple`: dimensions of the system (1,2) for quadratic, (1,3) for cubic, and (1,2,3) or (2,3) for quadratic-cubic systems
 
 # Returns
-* `c::Float64`: estimated SKP level surface 
 * `ρ::Float64`: estimated SKP stability radius
+* `c::Float64`: estimated SKP level surface 
 
 # References
 N. Sawant, B. Kramer, and B. Peherstorfer, “Physics-informed regularization and structure preservation
@@ -34,23 +34,22 @@ function skp_levelsurface(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::Abs
 
         part1 = sqrt(norm(P,2) * norm(Hhat,2) + 2*σmin^2 * norm(Ghat,2)) / 2 / norm(Ghat,2)
         part2 = sqrt(norm(P,2)) * norm(Hhat,2) / 2 / norm(Ghat,2)
-        ρ = part1 - part2 
+        c = part1 - part2 
     elseif (2 in dims) && !(3 in dims)
         @assert !isempty(Hhat) "Hhat must be provided for quadratic system."
         Q = -(Ahat' * P + P * Ahat)
         U = cholesky(Q).U
         σmin = minimum(svd(U).S)
-        ρ = σmin^2 / sqrt(norm(P,2)) / norm(Hhat,2) / 2
+        c = σmin^2 / sqrt(norm(P,2)) / norm(Hhat,2) / 2
     elseif !(2 in dims) && (3 in dims)
         @assert !isempty(Ghat) "Ghat must be provided for cubic system."
         Q = -(Ahat' * P + P * Ahat)
         U = cholesky(Q).U
         σmin = minimum(svd(U).S)
-        ρ = σmin / sqrt(2 * norm(Ghat,2))
+        c = σmin / sqrt(2 * norm(Ghat,2))
     else
         error("Invalid dimensions. Support only for quadratic and cubic systems.")
     end
-    λmax_P = maximum(eigvals(P))
-    c = ρ / sqrt(λmax_P)
-    return c, ρ
+    ρ = c / (sqrt ∘ eigmax)(P)  # in [SKP] definition c = c^2 (which is a little confusing)
+    return ρ, c
 end
