@@ -46,7 +46,7 @@ SAVEDATA = false
 ########
 ## Main
 ########
-ops = VanDerPol_cubic(4.0)  # Get the operators
+ops = VanDerPol_cubic(1.0)  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=10,              # number of initial conditions
