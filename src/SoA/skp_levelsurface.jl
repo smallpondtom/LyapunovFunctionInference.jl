@@ -2,17 +2,17 @@ export skp_levelsurface
 
 
 """
-    skp_levelsurface(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::AbstractArray{T}=[], 
-                     Ghat::AbstractArray{T}=[]; dims::Tuple=(1,2)) where T<:Real
+    skp_levelsurface(P::AbstractArray{T}, A::AbstractArray{T}, H::AbstractArray{T}=[], 
+                     G::AbstractArray{T}=[]; dims::Tuple=(1,2)) where T<:Real
 
 Estimate the stability radius of the system using the inferred Lyapunov function P by
 Sawant, Kramer, and Peherstorfer (SKP).
 
 # Arguments
 * `P::AbstractArray{T}`: inferred quadratic Lyapunov function matrix
-* `Ahat::AbstractArray{T}`: system operator
-* `Hhat::AbstractArray{T}`: quadratic operator
-* `Ghat::AbstractArray{T}`: cubic operator
+* `A::AbstractArray{T}`: system operator
+* `H::AbstractArray{T}`: quadratic operator
+* `G::AbstractArray{T}`: cubic operator
 * `dims::Tuple`: dimensions of the system (1,2) for quadratic, (1,3) for cubic, and (1,2,3) or (2,3) for quadratic-cubic systems
 
 # Returns
@@ -24,29 +24,29 @@ N. Sawant, B. Kramer, and B. Peherstorfer, “Physics-informed regularization an
 for learning stable reduced models from data with operator inference,” Computer Methods in Applied 
 Mechanics and Engineering, vol. 404, p. 115836, Feb. 2023, doi: 10.1016/j.cma.2022.115836.
 """
-function skp_levelsurface(P::AbstractArray{T}, Ahat::AbstractArray{T}, Hhat::AbstractArray{T}=T[],
-                   Ghat::AbstractArray{T}=T[]; dims::Tuple=(1,2)) where T<:Real
+function skp_levelsurface(P::AbstractArray{T}, A::AbstractArray{T}; H::AbstractArray{T}=T[],
+                   G::AbstractArray{T}=T[], dims::Tuple=(1,2)) where T<:Real
     if (2 in dims) && (3 in dims)
-        @assert !isempty(Hhat) && !isempty(Ghat) "Hhat and Ghat must be provided for quadratic-cubic system."
-        Q = -(Ahat' * P + P * Ahat)
+        @assert !isempty(H) && !isempty(G) "H and G must be provided for quadratic-cubic system."
+        Q = -(A' * P + P * A)
         U = cholesky(Q).U
         σmin = minimum(svd(U).S)
 
-        part1 = sqrt(norm(P,2) * norm(Hhat,2) + 2*σmin^2 * norm(Ghat,2)) / 2 / norm(Ghat,2)
-        part2 = sqrt(norm(P,2)) * norm(Hhat,2) / 2 / norm(Ghat,2)
+        part1 = sqrt(norm(P,2) * norm(H,2) + 2*σmin^2 * norm(G,2)) / 2 / norm(G,2)
+        part2 = sqrt(norm(P,2)) * norm(H,2) / 2 / norm(G,2)
         c = part1 - part2 
     elseif (2 in dims) && !(3 in dims)
-        @assert !isempty(Hhat) "Hhat must be provided for quadratic system."
-        Q = -(Ahat' * P + P * Ahat)
+        @assert !isempty(H) "H must be provided for quadratic system."
+        Q = -(A' * P + P * A)
         U = cholesky(Q).U
         σmin = minimum(svd(U).S)
-        c = σmin^2 / sqrt(norm(P,2)) / norm(Hhat,2) / 2
+        c = σmin^2 / sqrt(norm(P,2)) / norm(H,2) / 2
     elseif !(2 in dims) && (3 in dims)
-        @assert !isempty(Ghat) "Ghat must be provided for cubic system."
-        Q = -(Ahat' * P + P * Ahat)
+        @assert !isempty(G) "G must be provided for cubic system."
+        Q = -(A' * P + P * A)
         U = cholesky(Q).U
         σmin = minimum(svd(U).S)
-        c = σmin / sqrt(2 * norm(Ghat,2))
+        c = σmin / sqrt(2 * norm(G,2))
     else
         error("Invalid dimensions. Support only for quadratic and cubic systems.")
     end
