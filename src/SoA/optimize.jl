@@ -64,7 +64,7 @@ function opt_quad_maxlevelsurface(H::AbstractArray{T}, P::AbstractArray{T}, R::A
     JuMP.optimize!(model)
 
     # Obtain solution
-    αstar = JuMP.value(t)
+    αstar = JuMP.objective_value(model)
 
     # Compute the maximum level surface
     cstar = 1 / αstar^2
@@ -132,7 +132,8 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
             # x1^2x2 has 3 columns with the same magnitude
             # (equivalent under sign change). However, there are 6 of
             # x1x2x3.
-            D = length(pdix)
+            D = length(pidx)
+            ct += 1  # increment counter
             if D == 3  # divide by two so they cancel each other out
                 μ_ = μ[(ct-1)*n+1:ct*n]
                 Stilde[row[1],col[1]][:,ridx[1]] .+= μ_
@@ -147,7 +148,6 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
                 Stilde[row[5],col[5]][:,ridx[5]] .-= μ_ / 5.0
                 Stilde[row[6],col[6]][:,ridx[6]] .-= μ_ / 5.0
             end
-            ct += 1  # increment counter
         end
     end
 
@@ -162,12 +162,13 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
 
     # Define the optimization problem (minimize the max eigenvalue of J3)
     JuMP.@variable(model, t)
-    JuMP.@constraint(model, t .* I - J3 in JuMP.PSDCone())
+    Id = Matrix{Float64}(LinearAlgebra.I, n^2, n^2)
+    JuMP.@constraint(model, t .* Id - J3 in JuMP.PSDCone())
     JuMP.@objective(model, Min, t)
     JuMP.optimize!(model)
 
     # Obtain solution
-    βstar = JuMP.value(t)
+    βstar = JuMP.objective_value(model)
 
     # Compute the maximum level surface
     cstar = βstar > 0 ? 1 / βstar : Inf
