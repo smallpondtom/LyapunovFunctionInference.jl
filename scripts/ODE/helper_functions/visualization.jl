@@ -109,7 +109,7 @@ end
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
-         band=(), with_Vdot_area=true)
+         poly_points=[], with_Vdot_area=true)
     with_theme(theme_latexfonts()) do
         figsize = with_Vdot_area ? (900,900) : (625,800)
         fig2 = Figure(size=figsize, fontsize=35)
@@ -132,7 +132,12 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         # Plot the analytical DoA if provided
         if !isnothing(analytical_doa)
             lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
-            band!(ax2, band[1], band[2], band[3], color=(:green, 0.5))
+            # if length(band) == 3
+            #     band!(ax2, band[1], band[2], band[3], color=(:green, 0.5))
+            # else
+            #     band!(ax2, band[1], band[2], color=(:green, 0.5))
+            # end
+            poly!(ax2, Point2f[poly_points...], color=(:green, 0.5), strokecolor=:transparent)
             bd = [PolyElement(color=(:green,0.5), strokecolor=:transparent, strokewidth=1),
             LineElement(color=:green, linestyle=:solid)]
         end

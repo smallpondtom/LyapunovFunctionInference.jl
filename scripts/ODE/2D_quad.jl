@@ -100,7 +100,7 @@ P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Pi=1.0I(2))
 ## Compute the level surfaces
 ##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P1)  # min and max ellipsoid radius
-ρskp, _ = LFI.skp_levelsurface(P1, ops.A, ops.H; dims=(1,2))  # SKP level surface
+ρskp, _ = LFI.skp_levelsurface(P1, ops.A, H=ops.H, dims=(1,2))  # SKP level surface
 
 
 ##############################
@@ -132,13 +132,24 @@ if SAMPLE
     fig11 = plot_cstar_convergence(c_all)
     display(fig11)
 end
+x_data = vcat(-5*ones(10), collect(-5:0.1:5), 5*ones(10), collect(-5:0.1:5))
+y_data = vcat(-5 * ones(length(-5:0.1:5)), 2 ./ collect(0.4:0.1:5))
+y_data = vcat(
+    range(-5, stop=5, length=10),
+    vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5)),
+    range(5, stop=-5, length=10),
+    -5 * ones(length(-5:0.1:5))
+)
+poly_points = []
+for i in eachindex(x_data)
+    push!(poly_points, (x_data[i],y_data[i]))
+end
 fig12 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-5,5), (-5,5);
     heatmap_lb=-30, meshsize=1e-2, ax2title="LyapInf",
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
-    band=(-5:0.1:5, -5 * ones(length(-5:0.1:5)), 
-          vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5))),
+    poly_points=poly_points,
     with_Vdot_area=false,
 )
 display(fig12)
@@ -162,7 +173,7 @@ P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ## Compute the level surfaces
 ##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
-ρskp, _ = LFI.skp_levelsurface(P2, ops.A, ops.H; dims=(1,2))
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, H=ops.H, dims=(1,2))
 
 
 ##############################
@@ -199,15 +210,14 @@ fig14 = plot_doa_results(
     heatmap_lb=-30, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
-    band=(-5:0.1:5, -5 * ones(length(-5:0.1:5)), 
-          vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5))),
+    poly_points=poly_points,
     with_Vdot_area=false,
 )
 display(fig14)
 
 
 ###############################################
-## Plot the comparison of LyapInf & NILyapInf
+## Plot the comparison of LyapInf & NI-LyapInf
 ###############################################
 fig15 = plot_doa_comparison_results(
     ops.A, ops.F, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-5,5), (-5,5), ρskp; 
