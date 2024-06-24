@@ -129,25 +129,22 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         ypoints = yi:meshsize:yf
 
 
-        # Plot the analytical DoA if provided
-        if !isnothing(analytical_doa)
-            lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
-            # if length(band) == 3
-            #     band!(ax2, band[1], band[2], band[3], color=(:green, 0.5))
-            # else
-            #     band!(ax2, band[1], band[2], color=(:green, 0.5))
-            # end
-            poly!(ax2, Point2f[poly_points...], color=(:green, 0.5), strokecolor=:transparent)
-            bd = [PolyElement(color=(:green,0.5), strokecolor=:transparent, strokewidth=1),
-            LineElement(color=:green, linestyle=:solid)]
-        end
-
         if with_Vdot_area
             data = [Vdot([x,y]) for x=xpoints, y=ypoints]
             hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
             Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
             rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
         end
+
+        # Plot the analytical DoA if provided
+        if !isnothing(analytical_doa)
+            lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
+            α = with_Vdot_area ? 0.4 : 0.5
+            poly!(ax2, Point2f[poly_points...], color=(:green, α), strokecolor=:transparent)
+            bd = [PolyElement(color=(:green,α), strokecolor=:transparent, strokewidth=1),
+            LineElement(color=:green, linestyle=:solid)]
+        end
+
 
         # Scatter plot of Monte Carlo samples
         if with_samples
@@ -180,13 +177,12 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
             (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
             (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
         )
-        streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
+        streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4)
 
         # Plot the training data
         if with_training_data
-            scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
+            scatter!(ax2, training_data[1,:], training_data[2,:], color=:blue, alpha=0.7, markersize=7)
         end
-
 
         elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=20, 
                             points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])

@@ -150,7 +150,7 @@ fig12 = plot_doa_results(
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
     poly_points=poly_points,
-    with_Vdot_area=false,
+    with_Vdot_area=true,
 )
 display(fig12)
 
@@ -211,7 +211,7 @@ fig14 = plot_doa_results(
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
     poly_points=poly_points,
-    with_Vdot_area=false,
+    with_Vdot_area=true,
 )
 display(fig14)
 
