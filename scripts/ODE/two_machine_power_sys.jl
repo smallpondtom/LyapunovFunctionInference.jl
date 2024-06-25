@@ -48,12 +48,14 @@ FIXED_IC = true
 f = TwoMachinePowerSystem()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=5,              # number of initial conditions
+    num_ic=10,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
-    dt=0.01,               # time step
+    dt=0.1,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
-    model_type="N"          # model type
+    model_type="N",          # model type
+    keep_unstable=true,
+    filter_tol=3.0,
 )
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/two_machine_power_sys/X.csv", ',')
@@ -61,7 +63,7 @@ if IMPORTDATA
 else
     if FIXED_IC
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [0.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        datasetting.ICs = [2.0 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, f)  # Generate the data
     else
         global X, Xdot = generate_data(datasetting, f)  # Generate the data
@@ -107,7 +109,7 @@ lyapinf_options = LFI.NILyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
 
 
 ##############################

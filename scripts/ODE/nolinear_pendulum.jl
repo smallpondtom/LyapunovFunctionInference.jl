@@ -64,7 +64,7 @@ if IMPORTDATA
 else
     if FIXED_IC
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [0.1 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        datasetting.ICs = [1.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, f)  # Generate the data
     else
         global X, Xdot = generate_data(datasetting, f)  # Generate the data
@@ -83,13 +83,14 @@ end
 ###########################################
 lyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
-    optimizer="ipopt",
+    optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
+    opt_max_iter=10,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.01I(2))
 
 
 ##############################
@@ -120,7 +121,7 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 fig11 = plot_cstar_convergence(call)
 fig12 = plot_doa_results(
     f, cstar, x_sample, P2[1:2,1:2], Vdot2, (-4,4), (-4,4);
-    heatmap_lb=-10, meshsize=1e-2, ax2title="NI-LyapInf",
+    heatmap_lb=-0.1, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false, dims="N", training_data=X, with_training_data=true
 )
 display(fig11)

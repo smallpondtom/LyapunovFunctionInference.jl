@@ -99,7 +99,7 @@ lyapinf_options = LFI.LyapInf_options(
     is_quad=true,
     is_cubic=true,
 )
-P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Pi=1.0I(3))
+P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Pi=1.0I(3), Qi=0.1I(3))
 
 
 ##############################
@@ -158,28 +158,28 @@ lyapinf_options = LFI.NILyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options)
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.1I(3))
 
 
 ##############################
 ## Compute the level surfaces
 ##############################
-ρ_min, ρ_max = LFI.minmax_ellipsoid_radius(P2)
-ρ_est, _ = LFI.skp_levelsurface(P2, ops.A, ops.H, ops.G; dims=(1,2,3))
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, H=ops.H, G=ops.G, dims=(1,2,3))
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-c_star2, c_all, x_sample = nothing, nothing, nothing
+cstar2, call, x_sample = nothing, nothing, nothing
 V2 = (x) -> x' * P2 * x
 Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x) + 2*x' * P2 * ops.E * ⊘(x,x,x)
 if SAMPLE
-    c_star2, c_all, x_sample = LFI.doa_sampling(
+    cstar2, call, x_sample = LFI.sample_maxlevelsurface(
         V2, Vdot2, 1e5, 3, (-3.0,3.0); method="memory", history=true
     )
 else 
-    c_star2 = LFI.opt_maxlevelsurface(ops, P2, (1,2,3); verbose=true)
+    cstar2 = LFI.opt_maxlevelsurface(ops, P2, (1,2,3); verbose=true)
 end
 
 # Print the results
@@ -199,7 +199,7 @@ if SAMPLE
 end
 fig34 = plot_doa_results_3D(
     ops, c_star2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
-    meshsize=2.5e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="QC",
+    meshsize=3.0e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="QC",
     with_streamplot=false, with_samples=false, animate=false,
     with_training_data=true, training_data=X
 )
@@ -209,7 +209,7 @@ display(GLMakie.Screen(), fig34)
 ###############################################
 ## Plot the comparison of LyapInf & NI-LyapInf
 ###############################################
-fig35 = plot_doa_comparison_results_3d(ρ_star1, ρ_star2, ρ_est, (-3.0,3.0))
+fig35 = plot_doa_comparison_results_3d(ρstar1, ρstar2, ρskp, (-3.0,3.0))
 display(GLMakie.Screen(), fig35)
 
 
@@ -217,7 +217,7 @@ display(GLMakie.Screen(), fig35)
 ## Verify the SoA using Monte Carlo simulation
 ###############################################
 ρ_mc, fig35 = verify_doa_3D(
-    ρ_star1, ρ_star2, ρ_est,
+    ρstar1, ρstar2, ρskp,
     ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
     (-3.0,3.0), 12000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
     every_k_loop_sample_2d=2
@@ -229,7 +229,7 @@ display(GLMakie.Screen(), fig35)
 ## Plot both LyapInf and NI-LyapInf on the same figure
 #######################################################
 fig36 = plot_both_doa_results_3D(
-    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3), (-3,3); 
+    ops, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3), (-3,3); 
     meshsize=1e-2, dims="QC", with_streamplot=false,
     with_training_data=true, training_data=X
 )

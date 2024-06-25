@@ -86,7 +86,7 @@ datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=10,              # number of initial conditions
     ti=0.0, tf=5.0,        # initial and final time
-    dt=0.001,               # time step
+    dt=0.01,               # time step
     DS=1,                   # down-sampling
     x0_bnds=(-1.5, 1.5),    # initial condition bounds
     model_type="C",         # model type
@@ -101,7 +101,7 @@ if IMPORTDATA
 else
     if FIXED_IC
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [0.2 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        datasetting.ICs = [1.0 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
     else
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
@@ -129,7 +129,7 @@ lyapinf_options = LFI.LyapInf_options(
     is_quad=false,
     is_cubic=true,
 )
-P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Qi=1.0I(2))
+P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Qi=0.001I(2))
 
 
 ##############################
@@ -171,7 +171,7 @@ if SAMPLE
 end
 fig22 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-5, meshsize=1e-2, ax2title="LyapInf", dims="C",
+    heatmap_lb=-0.005, meshsize=1e-2, ax2title="LyapInf", dims="C",
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
@@ -191,7 +191,7 @@ lyapinf_options = LFI.NILyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options)
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.001I(2))
 
 
 ##############################
