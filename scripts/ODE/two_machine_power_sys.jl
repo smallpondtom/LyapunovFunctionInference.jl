@@ -38,14 +38,13 @@ include("helper_functions/visualization.jl")
 SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
-# SAVEDATA = IMPORTDATA ? false : true
+SAVEDATA = false    # To reproduce the results in paper, set this to false
 FIXED_IC = true
-SAVEDATA = false
 
 
-########
-## Main
-########
+#################
+## Generate Data
+#################
 f = TwoMachinePowerSystem()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
@@ -59,16 +58,6 @@ datasetting = DataSetting(
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/two_machine_power_sys/X.csv", ',')
     global Xdot = readdlm("scripts/ODE/data/two_machine_power_sys/Xdot.csv", ',')
-# else
-#     while true
-#         global X, Xdot = try
-#             generate_data(datasetting, f)  # Generate the data
-#         catch 
-#             continue
-#         end
-#         break
-#     end
-# end
 else
     if FIXED_IC
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
@@ -86,16 +75,17 @@ if SAVEDATA
 end
 
 
-## Plot the data
-fig1 = Figure()
-ax = Axis(fig1[1, 1])
+##############################
+## Plot the data trajectories
+##############################
+fig0 = Figure()
+ax = Axis(fig0[1, 1])
 tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS:end]
 lines!(ax, tspan, X[1,1:length(tspan)], color=:blue, linewidth=5)
 lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=5)
 hidedecorations!(ax)
 hidespines!(ax, :t, :r)
-display(fig1)
-# save("scripts/ODE/plot/two_machine_power_sys/data.pdf", fig1)
+display(fig0)
 
 # Phase portrait
 fig1 = Figure()
@@ -104,11 +94,12 @@ lines!(ax, X[1,1:length(tspan)], X[2,1:length(tspan)], linewidth=5)
 hidedecorations!(ax)
 hidespines!(ax, :t, :r)
 display(fig1)
-# save("scripts/ODE/plot/two_machine_power_sys/phase_portrait.pdf", fig1)
 
 
-## Compute the Lyapunov function using Non-Intrusive LyapInf
-lyapinf_options = LFI.NonInt_LyapInf_options(
+##################################################
+## Compute the Lyapunov function using NI-LyapInf
+##################################################
+lyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
@@ -116,32 +107,37 @@ lyapinf_options = LFI.NonInt_LyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.NonInt_LyapInf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 
 
-## Compute the DoAs
-ρ_min, ρ_max = LFI.DoA(P2)
+##############################
+## Compute the surface levels
+##############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
 
-## Sample the maximum level c
+
+####################################
+## Sample the maximum level surface
+####################################
 V2 = (x) -> x' * P2 * x
 Vdot2 = (x) -> 2*x' * P2 * f(x)
-c_star2, c_all, x_sample = LFI.doa_sampling(
-    V2,
-    Vdot2,
-    1e6, 2, (-3,3);
-    method="memory", history=true, n_strata=8, uniform_state_space=true
+cstar, call, x_sample = LFI.sample_maxlevelsurface(
+    V2, Vdot2, 1e6, 2, (-3,3); method="memory", history=true,
 )
 
-## Print the results
-ρ_star2 = sqrt(c_star2) * ρ_min
-println("c_star1 = ", c_star2)
-println("ρ_min = ", ρ_min)
-println("ρ_star = ", ρ_star2)
+# Print the results
+ρstar = sqrt(cstar) * ρmin
+println("Optimal max level surface: ", cstar)
+println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
+println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 
-## Plot c convergence and DoAs for non-intrusive method
-fig11 = plot_cstar_convergence(c_all)
+
+##########################################
+## Plot surface level convergence and SoA
+##########################################
+fig11 = plot_cstar_convergence(call)
 fig12 = plot_doa_results(
-    f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
+    f, cstar, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
     heatmap_lb=-3, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false, dims="N",
     with_training_data=true, training_data=X
@@ -150,18 +146,23 @@ display(fig11)
 display(fig12)
 
 
-## Verify the DoA using Monte Carlo
+####################################
+## Verify the SoA using Monte Carlo
+####################################
 ρ_mc, fig13 = verify_doa(
-    ρ_star2,
+    ρstar,
     (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
     (-3,3), 5000; M=1.05, dim=datasetting.N
 )
 display(fig13)
 
 
-
+####################
 ## Save the figures
+####################
 if SAVEFIG
+    save("scripts/ODE/plot/two_machine_power_sys/data.pdf", fig0)
+    save("scripts/ODE/plot/two_machine_power_sys/phase_portrait.pdf", fig1)
     save("scripts/ODE/plot/two_machine_power_sys/nonintrusive.png", fig12)
     save("scripts/ODE/plot/two_machine_power_sys/verify.png", fig13)
 end

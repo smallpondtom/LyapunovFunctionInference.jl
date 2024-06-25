@@ -38,14 +38,13 @@ include("helper_functions/visualization.jl")
 SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
-# SAVEDATA = IMPORTDATA ? false : true
+SAVEDATA = false    # To reproduce the results in paper, set this to false
 FIXED_IC = true
-SAVEDATA = false
 
 
-########
-## Main
-########
+#################
+## Generate Data
+#################
 f = TrigExp()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
@@ -54,25 +53,17 @@ datasetting = DataSetting(
     dt=0.01,               # time step
     DS=1,                 # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
-    model_type="N"          # model type
+    model_type="N",          # model type
+    keep_unstable=true,
+    filter_tol=3,
 )
 if IMPORTDATA
     global X = readdlm("scripts/ODE/data/trig_exp/X.csv", ',')
     global Xdot = readdlm("scripts/ODE/data/trig_exp/Xdot.csv", ',')
-# else
-#     while true
-#         global X, Xdot = try
-#             generate_data(datasetting, f)  # Generate the data
-#         catch 
-#             continue
-#         end
-#         break
-#     end
-# end
 else
     if FIXED_IC
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [1.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        datasetting.ICs = [0.1 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, f)  # Generate the data
     else
         global X, Xdot = generate_data(datasetting, f)  # Generate the data
@@ -85,20 +76,24 @@ if SAVEDATA
     writedlm("scripts/ODE/data/trig_exp/Xdot.csv", Xdot, ",")
 end
 
+
+#################
 ## Plot the data
-fig1 = Figure()
-ax = Axis(fig1[1, 1])
+#################
+fig0 = Figure()
+ax = Axis(fig0[1, 1])
 tspan = (datasetting.ti:datasetting.dt:datasetting.tf)[1:datasetting.DS:end]
 lines!(ax, tspan, X[1,1:length(tspan)], color=:blue, linewidth=2)
 lines!(ax, tspan, X[2,1:length(tspan)], color=:red, linewidth=2)
 hidedecorations!(ax)
 hidespines!(ax, :t, :r)
-display(fig1)
-save("scripts/ODE/plot/trig_exp/data.png", fig1)
+display(fig0)
 
 
-## Compute the Lyapunov function using Non-Intrusive LyapInf
-lyapinf_options = LFI.NonInt_LyapInf_options(
+##################################################
+## Compute the Lyapunov function using NI-LyapInf
+##################################################
+lyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
@@ -106,32 +101,37 @@ lyapinf_options = LFI.NonInt_LyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.NonInt_LyapInf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 
 
-## Compute the DoAs
-ρ_min, ρ_max = LFI.DoA(P2)
+##############################
+## Compute the surface levels
+##############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
 
-## Sample the maximum level c
+
+####################################
+## Sample the maximum level surface
+####################################
 V2 = (x) -> x' * P2 * x
 Vdot2 = (x) -> 2*x' * P2 * f(x)
-c_star2, c_all, x_sample = LFI.doa_sampling(
-    V2,
-    Vdot2,
-    1e5, 2, (-5,5);
-    method="memory", history=true, n_strata=8, uniform_state_space=true
+cstar, call, x_sample = LFI.sample_maxlevelsurface(
+    V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true, 
 )
 
-## Print the results
-ρ_star2 = sqrt(c_star2) * ρ_min
-println("c_star1 = ", c_star2)
-println("ρ_min = ", ρ_min)
-println("ρ_star = ", ρ_star2)
+# Print the results
+ρstar = sqrt(cstar) * ρmin
+println("Optimal max level surface: ", cstar)
+println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
+println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 
-## Plot c convergence and DoAs for non-intrusive method
-fig11 = plot_cstar_convergence(c_all)
+
+###########################################
+## Plot surface level convergence and SoAs 
+###########################################
+fig11 = plot_cstar_convergence(call)
 fig12 = plot_doa_results(
-    f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
+    f, cstar, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
     heatmap_lb=-15, meshsize=1e-2, ax2title="NI-LyapInf",
     with_samples=false, dims="N",
     with_training_data=true, training_data=X
@@ -140,17 +140,22 @@ display(fig11)
 display(fig12)
 
 
+####################################
 ## Verify the DoA using Monte Carlo
- ρ_mc, fig13 = verify_doa(
-    ρ_star2,
+####################################
+ ρmc, fig13 = verify_doa(
+    ρstar,
     (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
     (-3,3), 5000; M=1.0, dim=datasetting.N
 )
 display(fig13)
 
 
+####################
 ## Save the figures
+####################
 if SAVEFIG
+    save("scripts/ODE/plot/trig_exp/data.png", fig0)
     save("scripts/ODE/plot/trig_exp/nonintrusive.png", fig12)
     save("scripts/ODE/plot/trig_exp/verify.png", fig13)
 end

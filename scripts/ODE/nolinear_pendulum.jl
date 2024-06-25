@@ -35,92 +35,112 @@ include("helper_functions/visualization.jl")
 ##########
 ## CONSTS
 ##########
-SAMPLE = true
+IMPORTDATA = false
 SAVEDATA = false
+FIXED_IC = true
 SAVEFIG = false
 
 
-########
-## Main
-########
+#################
+## Generate Data
+#################
 f = NonlinearPendulum()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=20,              # number of initial conditions
+    num_ic=10,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
-    x0_bnds=(-2.0, 2.0),    # initial condition bounds
-    model_type="N"          # model type
+    x0_bnds=(-1.0, 1.0),    # initial condition bounds
+    model_type="N",         # model type
+    keep_unstable=true,
+    filter_tol=4,
 )
-while true
-    global X, Xdot = try
-        generate_data(datasetting, f)  # Generate the data
-    catch 
-        continue
+
+# Import or generate data depending on the constants
+if IMPORTDATA
+    global X = readdlm("./scripts/ODE/data/nonlinear_pendulum/X.csv", ',')
+    global Xdot = readdlm("./scripts/ODE/data/nonlinear_pendulum/Xdot.csv", ',')
+else
+    if FIXED_IC
+        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
+        datasetting.ICs = [0.1 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        global X, Xdot = generate_data(datasetting, f)  # Generate the data
+    else
+        global X, Xdot = generate_data(datasetting, f)  # Generate the data
     end
-    break
 end
+
 
 ## Save the data
 if SAVEDATA
-    writedlm("data/nonlinear_pendulum/X.csv", X, ",")
-    writedlm("data/nonlinear_pendulum/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/nonlinear_pendulum/X.csv", X, ",")
+    writedlm("scripts/ODE/data/nonlinear_pendulum/Xdot.csv", Xdot, ",")
 end
 
-
-## Compute the Lyapunov function using Non-Intrusive LyapInf
-lyapinf_options = LFI.NonInt_LyapInf_options(
+###########################################
+## Infer Lyapunov function with NI-LyapInf
+###########################################
+lyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
-    optimizer="SCS",
+    optimizer="ipopt",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.NonInt_LyapInf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 
 
-## Compute the DoAs
-ρ_min, ρ_max = LFI.DoA(P2)
+##############################
+## Compute the level surfaces
+##############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
 
-## Sample the maximum level c
+
+##############################
+## Optimize the level surface
+##############################
 V2 = (x) -> x' * P2 * x
 Vdot2 = (x) -> 2*x' * P2 * f(x)
-c_star2, c_all, x_sample = LFI.doa_sampling(
-    V2,
-    Vdot2,
-    1e5, 2, (-4,4);
-    method="memory", history=true, n_strata=8, uniform_state_space=true
+cstar, call, x_sample = LFI.sample_maxlevelsurface(
+    V2, Vdot2, 1e5, 2, (-4,4); method="memory", history=true,
 )
 
-## Print the results
-ρ_star2 = sqrt(c_star2) * ρ_min
-println("c_star1 = ", c_star2)
-println("ρ_min = ", ρ_min)
-println("ρ_star = ", ρ_star2)
+# Print the results
+ρstar = sqrt(cstar) * ρmin
+println("Optimal max level surface: ", cstar)
+println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
+println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 
-## Plot c convergence and DoAs for non-intrusive method
-fig11 = plot_cstar_convergence(c_all)
+
+########################################################
+## Plot c convergence and SoAs for non-intrusive method
+########################################################
+fig11 = plot_cstar_convergence(call)
 fig12 = plot_doa_results(
-    f, c_star2, x_sample, P2[1:2,1:2], Vdot2, (-4,4), (-4,4);
-    heatmap_lb=-0.8e-1, meshsize=1e-2, ax2title="Non-Intrusive LyapInf: DoA",
-    with_samples=false, dims="N"
+    f, cstar, x_sample, P2[1:2,1:2], Vdot2, (-4,4), (-4,4);
+    heatmap_lb=-10, meshsize=1e-2, ax2title="NI-LyapInf",
+    with_samples=false, dims="N", training_data=X, with_training_data=true
 )
 display(fig11)
 display(fig12)
 
 
+####################################
 ## Verify the DoA using Monte Carlo
+####################################
 ρ_mc, fig13 = verify_doa(
-    ρ_star2,
+    ρstar,
     (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
     (-4,4), 5000; M=1.1, dim=datasetting.N
 )
 display(fig13)
 
 
+####################
 ## Save the figures
+####################
 if SAVEFIG
     save("plot/nonlinear_pendulum/nonintrusive.png", fig12)
     save("plot/nonlinear_pendulum/verify.png", fig13)
