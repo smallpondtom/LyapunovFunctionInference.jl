@@ -338,7 +338,7 @@ function nilyapinf(
             ∇Jzubov = abs(Jzubov - Jzubov_lm1) 
 
             # Logging
-            @info """[NILyapInf Iteration $l: Alternating Optimization of P and Q]
+            @info """[NI-LyapInf Iteration $l: Alternating Optimization of P and Q]
             Objective value:                     $(Jzubov)
             Gradient of Objective value:         $(∇Jzubov)
             ||P - P'||_F:                        $(diff_P)
