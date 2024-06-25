@@ -78,11 +78,6 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
                     @info "Filter out unstable trajectory data.."
                     # filter out large values going to infinity
                     data = data[:,1:datasetting.DS:end]
-                    # filter_indices = []
-                    # for i in 1:datasetting.N
-                        # append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
-                    # end
-
                     # Filter with infinity norm
                     filter_indices = findall(vec(maximum(abs, data, dims=1)) .< datasetting.filter_tol)
                     filter_indices = filter_indices |> sort |> unique
@@ -96,8 +91,17 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
                     continue
                 end
             elseif retcode in (:Success, :Default)
-                push!(X, data[:,1:datasetting.DS:end])
-                push!(Xdot, ddata[:,1:datasetting.DS:end])
+                @info "Filter out data points outside the domain of interest.."
+                data = data[:,1:datasetting.DS:end]
+                # Filter with infinity norm
+                filter_indices = findall(vec(maximum(abs, data, dims=1)) .< datasetting.filter_tol)
+                filter_indices = filter_indices |> sort |> unique
+                @info "Number of filtered data points: $(length(filter_indices))."
+                push!(X, data[:, filter_indices])
+                push!(Xdot, ddata[:, filter_indices])
+
+                # push!(X, data[:,1:datasetting.DS:end])
+                # push!(Xdot, ddata[:,1:datasetting.DS:end])
                 ct += 1
                 @info "$(string(retcode)) for IC $ct."
             else
@@ -111,10 +115,6 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
                     @info "Filter out unstable trajectory data.."
                     # filter out large values going to infinity
                     data = data[:,1:datasetting.DS:end]
-                    # filter_indices = []
-                    # for i in 1:datasetting.N
-                    #     append!(filter_indices, findall(abs.(data[i,:]) .< datasetting.filter_tol))
-                    # end
 
                     # Filter with infinity norm
                     filter_indices = findall(vec(maximum(abs, data, dims=1)) .< datasetting.filter_tol)
@@ -128,8 +128,17 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
                     ct += 1
                 end
             else
-                push!(X, data[:,1:datasetting.DS:end])
-                push!(Xdot, ddata[:,1:datasetting.DS:end])
+                @info "Filter out data points outside the domain of interest.."
+                data = data[:,1:datasetting.DS:end]
+                # Filter with infinity norm
+                filter_indices = findall(vec(maximum(abs, data, dims=1)) .< datasetting.filter_tol)
+                filter_indices = filter_indices |> sort |> unique
+                @info "Number of filtered data points: $(length(filter_indices))."
+                push!(X, data[:, filter_indices])
+                push!(Xdot, ddata[:, filter_indices])
+
+                # push!(X, data[:,1:datasetting.DS:end])
+                # push!(Xdot, ddata[:,1:datasetting.DS:end])
                 ct += 1
             end
         end
