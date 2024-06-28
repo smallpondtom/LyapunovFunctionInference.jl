@@ -93,7 +93,7 @@ lyapinf_options = LFI.LyapInf_options(
     HSL_lib_path=HSL_jll.libhsl_path,
     opt_max_iter=10,
 )
-P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Pi=1.0I(2))
+P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Pi=1.0I(2), Qi=1.0I(2))
 
 
 ##############################

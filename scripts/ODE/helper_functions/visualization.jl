@@ -190,7 +190,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         if isnothing(analytical_doa)
             Legend(fig2[2,:], [l1, l2, elem_3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
                     orientation=:horizontal, tellwidth=true, tellheight=true,
-                    framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,10))
+                    framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
         else
             Legend(fig2[2,:], [l1, l2, elem_3, bd], 
                     [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$", L"Analytical DoA$$"],

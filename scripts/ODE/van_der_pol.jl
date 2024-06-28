@@ -101,7 +101,7 @@ if IMPORTDATA
 else
     if FIXED_IC
         θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [1.0 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
+        datasetting.ICs = [1.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
     else
         global X, Xdot = generate_data(datasetting, ops)  # Generate the data
@@ -129,7 +129,7 @@ lyapinf_options = LFI.LyapInf_options(
     is_quad=false,
     is_cubic=true,
 )
-P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Qi=0.001I(2))
+P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Qi=1e-3I(2))
 
 
 ##############################
@@ -171,7 +171,7 @@ if SAMPLE
 end
 fig22 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-0.005, meshsize=1e-2, ax2title="LyapInf", dims="C",
+    heatmap_lb=-0.002, meshsize=1e-2, ax2title="LyapInf", dims="C",
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,

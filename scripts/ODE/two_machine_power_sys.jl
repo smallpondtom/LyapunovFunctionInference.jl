@@ -48,7 +48,7 @@ FIXED_IC = true
 f = TwoMachinePowerSystem()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=10,              # number of initial conditions
+    num_ic=30,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
     dt=0.1,               # time step
     DS=1,                 # down-sampling
