@@ -25,72 +25,53 @@ const LFI = LyapunovFunctionInference
 ## My functions
 ################
 include("utilities/grf.jl")
-
-
-##################
-## Plotting Theme
-##################
-ace_light = CairoMakie.merge(Theme(
-    fontsize = 20,
-    backgroundcolor = "#F2F2F2",
-    Axis = (
-        backgroundcolor = "#F2F2F2",
-        xlabelsize = 20, xlabelpaddingg=-5,
-        xgridstyle = :dash, ygridstyle = :dash,
-        xtickalign = 1, ytickalign = 1,
-        xticksize = 10, yticksize = 10,
-        rightspinevisible = false, topspinevisible = false,
-    ),
-    Legend = (
-        backgroundcolor = "#F2F2F2",
-    ),
-), theme_latexfonts())
+include("utilities/plot_theme.jl")
 
 
 ###############
 ## Setup 
 ###############
 # First order Burger's equation setup
-burgers = LnL.burgers(
-    [0.0, 1.0], [0.0, 0.5], [0.05, 0.05],
-    2^(-7), 1e-4, 1, "periodic"
+Ω = (0.0, 1.0)
+Nx = 2^7; dt = 1e-4
+burgers = LnL.BurgersModel(
+    spatial_domain=Ω, time_domain=(0.0, 1.0), Δx=(Ω[2] + 1/Nx)/Nx, Δt=dt,
+    diffusion_coeffs=0.05, BC=:periodic, conservation_type=:EP
 )
 
-## Reduced dimensions and OpInf options
+# Reduced dimensions and OpInf options
 rmin = 1  # min dimension
-rmax = 10  # max dimension
+rmax = 15  # max dimension
 
-opinf_options = LnL.LS_options(
-    system=LnL.sys_struct(
+options = LnL.LSOpInfOption(
+    system=LnL.SystemStructure(
         is_lin=true,
         is_quad=true,
+        has_control=true,
+        has_output=true,
     ),
-    vars=LnL.vars(
+    vars=LnL.VariableStructure(
         N=1,
     ),
-    data=LnL.data(
-        Δt=burgers.Δt,
+    data=LnL.DataStructure(
+        Δt=dt,
+        deriv_type="SI",
         DS=100,
     ),
-    optim=LnL.opt_settings(
+    optim=LnL.OptimizationSetting(
         verbose=true,
-        initial_guess=true,
-        max_iter=1000,
-        reproject=false,
-        SIGE=false,
-        linear_solver="ma86",
     ),
 )
 
 # Downsampling rate
-DS = opinf_options.data.DS
-Tdim_ds = size(1:DS:burgers.Tdim, 1)  # downsampled time dimension
+DS = options.data.DS
+Tdim_ds = size(1:DS:burgers.time_dim, 1)  # downsampled time dimension
 
 
 ###########################################################
 ## Generate initial condition from a Gaussian random field
 ###########################################################
-τ = 2
+τ = 5
 α = 1
 klgrf = KLGRF(τ=τ, α=α, BC="P")
 
@@ -101,8 +82,8 @@ with_theme(ace_light) do
     lines = []
     labels = []
     for n in [1, 5, 10, 20, 50, 100]
-        ui = klgrf(burgers.x, n, burgers.Omega[2])
-        ln = lines!(ax, burgers.x, ui)
+        ui = klgrf(burgers.xspan, n, burgers.spatial_domain[2])
+        ln = lines!(ax, burgers.xspan, ui)
         push!(lines, ln)
         push!(labels, "N = $n")
     end
@@ -111,51 +92,18 @@ with_theme(ace_light) do
 end
 
 
-# IC = Dict{Symbol,Any}(
-#     :a => [3, 5, 7],
-#     :b => [-0.5, 0, 0.5],
-#     :c => [-0.25, 0, 0.25],
-# )
-# LyapInf_IC = Dict{Symbol,Any}(
-#     :a => [1, 8, 15], 
-#     :b => [-5, 0, 5], 
-#     :c => [-3, 0, 3],
-# )
-# IC[:n] = Int(length(IC[:a])*length(IC[:b])*length(IC[:c]))
-# IC[:f] = (a,b,c) -> exp.(-a * cos.(π .* burgers.x .+ b).^2) .+ c
-# LyapInf_IC[:n] = Int(length(LyapInf_IC[:a])*length(LyapInf_IC[:b])*length(LyapInf_IC[:c]))
-# LyapInf_IC[:f] = (a,b,c) -> exp.(-a * cos.(π .* burgers.x .+ b).^2) .+ c
-
 ################################
 ## Generate the training data
 ################################
-# A, F = burgers.generateEPmatrix(burgers, burgers.μs[1])
-# op_fom = LnL.operators(A=A, F=F)
-    
-# Xall = Vector{Matrix{Float64}}(undef, IC[:n])
-# Xdotall = Vector{Matrix{Float64}}(undef, IC[:n])
-# ct = 1
-# for a in IC[:a], b in IC[:b], c in IC[:c]
-#     states = burgers.semiImplicitEuler(A, F, burgers.t, IC[:f](a, b, c))
-#     tmp = states[:, 2:end]
-#     Xall[ct] = tmp[:, 1:DS:end]  # downsample data
-#     tmp = (states[:, 2:end] - states[:, 1:end-1]) / burgers.Δt
-#     Xdotall[ct] = tmp[:, 1:DS:end]  # downsample data
-#     @info "(Loop #$ct) Generated training data for a = $a, b = $b, c = $c"
-#     ct += 1
-# end
-# X = reduce(hcat, Xall)
-# R = reduce(hcat, Xdotall)
-
-A, F = burgers.generateEPmatrix(burgers, burgers.μs[1])
-op_fom = LnL.operators(A=A, F=F)
-num_IC = 1
+A, F = burgers.finite_diff_model(burgers, burgers.diffusion_coeffs)
+op_fom = LnL.Operators(A=A, F=F)
+num_IC = 10
 Xall = Vector{Matrix{Float64}}(undef, num_IC)
 Xdotall = Vector{Matrix{Float64}}(undef, num_IC)
 X_sample = nothing
 for i in 1:num_IC
-    ui = klgrf(burgers.x, 5, burgers.Omega[2], 100)
-    states = burgers.semiImplicitEuler(A, F, burgers.t, ui)
+    ui = klgrf(burgers.xspan, 3, burgers.spatial_domain[2], 1)
+    states = burgers.integrate_model(A, F, burgers.tspan, ui)
     X_sample = states  # Save the last sample for later use
     tmp = states[:, 2:end]
     Xall[i] = tmp[:, 1:DS:end]  # downsample data
@@ -174,9 +122,9 @@ Vrmax = svd(X).U[:, 1:rmax]
 with_theme(ace_light) do
     fig = Figure(fontsize=20, size=(1300,500))
     ax1 = Axis3(fig[1, 1], xlabel="x", ylabel="t", zlabel="u(x,t)")
-    surface!(ax1, burgers.x, burgers.t, X_sample)
+    surface!(ax1, burgers.xspan, burgers.tspan, X_sample)
     ax2 = Axis(fig[1, 2], xlabel="x", ylabel="t")
-    hm = heatmap!(ax2, burgers.x, burgers.t, X_sample)
+    hm = heatmap!(ax2, burgers.xspan, burgers.tspan, X_sample)
     Colorbar(fig[1, 3], hm)
     display(fig)
 end
@@ -184,7 +132,7 @@ end
 #####################################
 ## Compute the intrusive POD model
 #####################################
-op_int = LnL.intrusiveMR(op_fom, Vrmax, opinf_options)
+op_int = LnL.pod(op_fom, Vrmax, options)
 
 #####################################
 ## Compute the OpInf model
@@ -215,128 +163,91 @@ op_int = LnL.intrusiveMR(op_fom, Vrmax, opinf_options)
 ## Intrusive LyapInf for POD model
 #####################################
 ds2= 1  # another downsampling for lyapinf
-int_lyapinf_options = LFI.Int_LyapInf_options(
+lyapinf_options = LFI.LyapInf_options(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
-    opt_max_iter=10,
-    δJ=1e-3,
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1e-8,
-    β=1e-8
+    # opt_max_iter=10,
+    # δJ=1e-3,
+    # α=1e-8,
+    # β=1e-8
 )
-P_int, Q_int, cost, ∇cost = LFI.Int_LyapInf(op_int, Vrmax' * X[:,1:ds2:end], int_lyapinf_options)
+P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.001I(rmax))
 
-##
-R = -(op_int.A' * P_int + P_int * op_int.A)
-Red = eigen(R)
-RD = Red.values
-# RD = [λ > 0 ? λ : eps() for λ in RD]
-# R_ = RV * Diagonal(RD) / RV
+## 
+foo = -(op_int.A' * P1' + P1 * op_int.A)
+eigvals(foo)
 
-##
-P_ = lyapc(op_int.A', R_)
+
+###############################
+## Compute the stability radii
+###############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P1)
+ρskp, _ = LFI.skp_levelsurface(P1, op_int.A, H=op_int.H, dims=(1,2))  # SKP level surface
+
+
+#####################################
+## Compute optimal max level surface
+#####################################
+cstar1 = LFI.opt_maxlevelsurface(op_int, P1, (1,2); verbose=true)
+
+# Print the results
+ρstar1 = sqrt(cstar1) * ρmin  # optimized level surface
+println("Optimal max level surface: ", cstar1)
+println("SKP stability radius: ", ρskp)
+println("Non-optimized stability radius from LyapInf: ", ρmin)
+println("Optimal max stability radius from LyapInf: ", ρstar1)
+
 
 #####################################
 ## Intrusive LyapInf for OpInf model
 #####################################
 # P_inf, Q_inf, cost, ∇cost = LFI.Int_LyapInf(op_inf, Vrmax' * X[:,1:ds2:end], int_lyapinf_options)
 
+
 #####################################
 ## Non-intrusive LyapInf
 #####################################
-nonint_lyapinf_options = LFI.NonInt_LyapInf_options(
+nilyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
-    opt_max_iter=500,
-    δJ=1e-5,
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1e-6,
+    # opt_max_iter=500,
+    # δJ=1e-5,
+    # α=1e-6,
 )
-P_star, Q_star, cost, ∇cost = LFI.NonInt_LyapInf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nonint_lyapinf_options)
+P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.001I(rmax))
 
 
-################################################
-## Sample the max level surface (for r = 10)
-################################################
-sampling = true
-##
-# POD
-V = (x) -> (x' * P_int * x)[1]
-Vdot = (x) -> x' * P_int * op_int.A * x + x' * P_int * op_int.F * (x ⊘ x)
+## 
+foo = -(op_int.A' * P2 + P2 * op_int.A)
+eigen(foo).values
 
-if sampling
-    c_star1, c_all1, _ = LFI.doa_sampling(
-        V,
-        Vdot,
-        1e7, rmax, [(-5,5) for _ in 1:rmax]; n_strata=2^rmax,
-        method="memory", history=true, uniform_state_space=true, gp=burgers.Xdim,
-        sampler="sobol"
-    )
-else
-    c_star1, _ = LFI.LEDOA(V, Vdot, rmax; linear_solver="ma86", verbose=true, HSL_lib_path=HSL_jll.libhsl_path)
-end
-ρmin1 = sqrt(1/maximum(eigvals(P_int)))
-ρstar1 = sqrt(c_star1/maximum(eigvals(P_int)))
-ρskp1 = LFI.skp_stability_rad(P_int, op_int.A, op_int.H)
-println("POD: c* = $c_star1, ρ = $ρmin1, ρstar = $ρstar1, ρskp = $ρskp1")
+###############################
+## Compute the stability radii
+###############################
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρskp, _ = LFI.skp_levelsurface(1.0I(rmax), op_int.A, H=op_int.H, dims=(1,2))  # SKP level surface
 
-##
-fig1 = Figure(fontsize=20)
-ax1 = Axis(fig1[1,1],
-    title="Level Convergence",
-    ylabel=L"c_*",
-    xlabel="Sample Number",
-    xticks=0:(length(c_all1)÷4):length(c_all1),
-)
-lines!(ax1, 1:length(c_all1), c_all1)
-display(fig1)
 
-## OpInf
-V = (x) -> x' * P_inf * x
-Vdot = (x) -> x' * P_inf * op_inf.A * x + x' * P_inf * op_inf.F * (x ⊘ x)
-c_star2, c_all2, _ = LFI.doa_sampling(
-    V,
-    Vdot,
-    1e6, rmax, [(-40,40) for _ in 1:rmax]; n_strata=2^4,
-    method="enhanced", history=true, uniform_state_space=false, gp=burgers.Xdim
-)
-ρmin2 = sqrt(1/maximum(eigvals(P_inf)))
-ρstar2 = sqrt(c_star2/maximum(eigvals(P_inf)))
-# ρskp2 = LFI.skp_stability_rad(P_inf, op_inf.A, op_inf.H)
-ρskp2 = 1.0
-println("OpInf: c* = $c_star2, ρmin = $ρmin2, ρstar = $ρstar2, ρskp = $ρskp2")
+#####################################
+## Compute optimal max level surface
+#####################################
+cstar2 = LFI.opt_maxlevelsurface(op_int, P2, (1,2); verbose=true)
 
-##
-fig1 = Figure(fontsize=20)
-ax1 = Axis(fig1[1,1],
-    title="Level Convergence",
-    ylabel=L"c_*",
-    xlabel="Sample Number",
-    xticks=0:2.5e6:length(c_all2),
-)
-lines!(ax1, 1:length(c_all2), c_all2)
-display(fig1)
+# Print the results
+ρstar2 = sqrt(cstar2) * ρmin  # optimized level surface
+println("Optimal max level surface: ", cstar2)
+println("SKP stability radius: ", ρskp)
+println("Non-optimized stability radius from LyapInf: ", ρmin)
+println("Optimal max stability radius from LyapInf: ", ρstar2)
 
-## Non-intrusive
-V = (x) -> x' * P_star * x
-Vdot = (x) -> x' * P_star * op_int.A * x + x' * P_star * op_int.F * (x ⊘ x)
-c_star3 = LFI.doa_sampling(
-    V,
-    Vdot,
-    1e6, rmax, [(-4.4,4.4) for _ in 1:rmax]; n_strata=2^4,
-    method="enhanced", history=false, uniform_state_space=true, gp=burgers.Xdim
-)
-ρmin3 = sqrt(1/maximum(eigvals(P_star)))
-ρstar3 = sqrt(c_star3/maximum(eigvals(P_star)))
-# ρskp3 = LFI.skp_stability_rad(P_star, op_int.A, op_int.H)
-ρskp3 = 1.0
-println("Non-intrusive: c* = $c_star3, ρmin = $ρmin3, ρstar = $ρstar3, ρskp = $ρskp3")
 
 
 
