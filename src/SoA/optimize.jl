@@ -178,9 +178,14 @@ end
 
 
 function opt_maxlevelsurface(op::Operators, P::AbstractArray{<:Real}, dims::Tuple=(1,2);
-                             max_iter=1000, verbose=false)
+                             max_iter=1000, verbose=false, symm_tol=1e-15)
     # Compute the R matrix from the Lyapunov equation
     R = -(op.A' * P + P * op.A)
+    if all(isapprox.(R - R', 0; atol=symm_tol))
+        R = (R + R') / 2  # ensure R is symmetric if below tolerance
+    else
+        error("R is not symmetric.")
+    end
 
     # Compute the maximum level surface
     if (2 in dims) && (3 in dims)  # Quadratic-Cubic system

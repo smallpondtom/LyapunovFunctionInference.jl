@@ -25,26 +25,27 @@ for learning stable reduced models from data with operator inference,” Compute
 Mechanics and Engineering, vol. 404, p. 115836, Feb. 2023, doi: 10.1016/j.cma.2022.115836.
 """
 function skp_levelsurface(P::AbstractArray{T}, A::AbstractArray{T}; H::AbstractArray{T}=T[],
-                   G::AbstractArray{T}=T[], dims::Tuple=(1,2)) where T<:Real
+                   G::AbstractArray{T}=T[], dims::Tuple=(1,2), tol::Real=1e-15) where T<:Real
+    Q = -(A' * P + P * A)
+    if all(isapprox.(Q - Q', 0; atol=tol))
+        Q = (Q + Q') / 2  # ensure Q is symmetric if below tolerance
+        U = cholesky(Q).U
+    else
+        error("Q is not symmetric.")
+    end
+
     if (2 in dims) && (3 in dims)
         @assert !isempty(H) && !isempty(G) "H and G must be provided for quadratic-cubic system."
-        Q = -(A' * P + P * A)
-        U = cholesky(Q).U
         σmin = minimum(svd(U).S)
-
         part1 = sqrt(norm(P,2) * norm(H,2) + 2*σmin^2 * norm(G,2)) / 2 / norm(G,2)
         part2 = sqrt(norm(P,2)) * norm(H,2) / 2 / norm(G,2)
         c = part1 - part2 
     elseif (2 in dims) && !(3 in dims)
         @assert !isempty(H) "H must be provided for quadratic system."
-        Q = -(A' * P + P * A)
-        U = cholesky(Q).U
         σmin = minimum(svd(U).S)
         c = σmin^2 / sqrt(norm(P,2)) / norm(H,2) / 2
     elseif !(2 in dims) && (3 in dims)
         @assert !isempty(G) "G must be provided for cubic system."
-        Q = -(A' * P + P * A)
-        U = cholesky(Q).U
         σmin = minimum(svd(U).S)
         c = σmin / sqrt(2 * norm(G,2))
     else
