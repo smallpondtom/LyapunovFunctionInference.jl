@@ -106,8 +106,8 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
 
         # # INFO: Experimental
         # @variable(model, R[1:n, 1:n], Symmetric)
-        # @variable(model, Ld[1:n, 1:n] >= eps(), Symmetric)  # Lower triangular matrix
-        # L = LinearAlgebra.LowerTriangular(Ld)
+        # @variable(model, Rd[1:n, 1:n] >= eps(), Symmetric)  # Lower triangular matrix
+        # L = LinearAlgebra.LowerTriangular(Rd)
 
 
         # INFO: Directly make P into a cholesky factorization
