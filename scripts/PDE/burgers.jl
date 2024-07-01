@@ -101,8 +101,16 @@ num_IC = 10
 Xall = Vector{Matrix{Float64}}(undef, num_IC)
 Xdotall = Vector{Matrix{Float64}}(undef, num_IC)
 X_sample = nothing
+
+# Vary the Parameters
+τs = 1.0:0.1:5.0
+αs = 0.1:0.1:2.0
+Ns = 1:5
+
 for i in 1:num_IC
-    ui = klgrf(burgers.xspan, 3, burgers.spatial_domain[2], 1)
+    klgrf.τ = rand(τs); klgrf.α = rand(αs);
+    N = rand(Ns)
+    ui = klgrf(burgers.xspan, N, burgers.spatial_domain[2], 1)
     states = burgers.integrate_model(A, F, burgers.tspan, ui)
     X_sample = states  # Save the last sample for later use
     tmp = states[:, 2:end]
@@ -129,34 +137,17 @@ with_theme(ace_light) do
     display(fig)
 end
 
+
 #####################################
 ## Compute the intrusive POD model
 #####################################
 op_int = LnL.pod(op_fom, Vrmax, options)
 
+
 #####################################
 ## Compute the OpInf model
 #####################################
 # op_inf = LnL.inferOp(X, zeros(Tdim_ds,1), zeros(Tdim_ds,1), Vrmax, Vrmax' * R, opinf_options)
-
-
-#####################################
-## Generate new data for LyapInf
-#####################################
-# Xall = Vector{Matrix{Float64}}(undef, LyapInf_IC[:n])
-# Xdotall = Vector{Matrix{Float64}}(undef, LyapInf_IC[:n])
-# ct = 1
-# for a in LyapInf_IC[:a], b in LyapInf_IC[:b], c in LyapInf_IC[:c]
-#     states = burgers.semiImplicitEuler(op_int.A, op_int.F, burgers.t, Vrmax' * LyapInf_IC[:f](a, b, c))
-#     tmp = states[:, 2:end]
-#     Xall[ct] = tmp[:, 1:DS:end]  # downsample data
-#     tmp = (states[:, 2:end] - states[:, 1:end-1]) / burgers.Δt
-#     Xdotall[ct] = tmp[:, 1:DS:end]  # downsample data
-#     @info "(Loop #$ct) Generated training data for a = $a, b = $b, c = $c"
-#     ct += 1
-# end
-# X_lf = reduce(hcat, Xall)
-# R_lf = reduce(hcat, Xdotall)
 
 
 #####################################
@@ -170,12 +161,12 @@ lyapinf_options = LFI.LyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
+    α=1e-2,
     # opt_max_iter=10,
     # δJ=1e-3,
-    # α=1e-8,
     # β=1e-8
 )
-P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.001I(rmax))
+P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.1I(rmax))
 
 ## 
 foo = -(op_int.A' * P1' + P1 * op_int.A)
@@ -218,16 +209,16 @@ nilyapinf_options = LFI.NILyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
+    α=1e-2,
     # opt_max_iter=500,
     # δJ=1e-5,
-    # α=1e-6,
 )
-P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.001I(rmax))
-
+P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.1I(rmax))
 
 ## 
 foo = -(op_int.A' * P2 + P2 * op_int.A)
 eigen(foo).values
+
 
 ###############################
 ## Compute the stability radii
