@@ -26,6 +26,7 @@ const LFI = LyapunovFunctionInference
 ################
 include("utilities/grf.jl")
 include("utilities/plot_theme.jl")
+include("utilities/plotting.jl")
 
 
 ###############
@@ -104,7 +105,7 @@ X_sample = nothing
 
 # Vary the Parameters
 τs = 1.0:0.1:5.0
-αs = 0.1:0.1:2.0
+αs = 1.0:0.1:2.0
 Ns = 1:5
 
 for i in 1:num_IC
@@ -177,20 +178,36 @@ eigvals(foo)
 ## Compute the stability radii
 ###############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P1)
-ρskp, _ = LFI.skp_levelsurface(P1, op_int.A, H=op_int.H, dims=(1,2))  # SKP level surface
+ρskp_r = Float64[]
+for r in 1:rmax
+    ρskp, _ = LFI.skp_levelsurface(P1[1:r, 1:r], op_int.A[1:r, 1:r], H=LnL.extractH(op_int.H, r), dims=(1,2))  # SKP level surface
+    push!(ρskp_r, ρskp)
+end
 
 
 #####################################
 ## Compute optimal max level surface
 #####################################
-cstar1 = LFI.opt_maxlevelsurface(op_int, P1, (1,2); verbose=true)
+cstar1_r, ρstar1_r = Float64[], Float64[]
+for r in 1:rmax
+    tmp = LnL.Operators(A=op_int.A[1:r, 1:r], H=LnL.extractH(op_int.H, r))
+    cstar1 = LFI.opt_maxlevelsurface(tmp, P1[1:r, 1:r], (1,2); verbose=false)
+    ρstar1 = sqrt(cstar1) * ρmin  # optimized level surface
+    push!(cstar1_r, cstar1)
+    push!(ρstar1_r, ρstar1)
+end
 
 # Print the results
-ρstar1 = sqrt(cstar1) * ρmin  # optimized level surface
-println("Optimal max level surface: ", cstar1)
-println("SKP stability radius: ", ρskp)
-println("Non-optimized stability radius from LyapInf: ", ρmin)
-println("Optimal max stability radius from LyapInf: ", ρstar1)
+# println("Optimal max level surface: ", cstar1)
+# println("SKP stability radius: ", ρskp)
+# println("Non-optimized stability radius from LyapInf: ", ρmin)
+# println("Optimal max stability radius from LyapInf: ", ρstar1)
+
+
+##########################################
+## Plot the stability radii for POD model
+##########################################
+fig1 = plot_stability_radii(ρskp_r, ρstar1_r, rmin:rmax, ace_light) 
 
 
 #####################################
