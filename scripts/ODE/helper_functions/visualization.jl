@@ -334,7 +334,7 @@ end
 function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zrange;
          meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q",
          with_streamplot=true, with_samples=true, animate=false,
-         with_training_data=false, training_data=[])
+         with_training_data=false, training_data=[], with_Vdot_area=true)
     fig2 = Figure(size=(1000,900), fontsize=20)
     ax2 = Axis3(fig2[1,1],
         title=ax2title,
@@ -352,18 +352,20 @@ function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zra
     ypoints = yi:meshsize:yf
     zpoints = zi:meshsize:zf
 
-    data = [Vdot([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
-    data = data .* (data .>= 0)
-    # contour!(ax2, xpoints, ypoints, zpoints, data, 
-    #     transparent=true,
-    #     alpha=0.2, levels=contour_levels
-    # )
-    volume!(ax2, xpoints, ypoints, zpoints, data, 
-        algorithm=:iso, isorange=0.5, colormap=:hsv,
-        colorrange=(0,0.01)
-    )
-    # Colorbar(fig2[:, end+1], vol, label=L"\dot{V}(x) \leq 0")
-    # rowsize!(fig2.layout, 1, ax2.scene.px_area[].widths[2])
+    if with_Vdot_area
+        data = [Vdot([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
+        data = data .* (data .>= 0)
+        # contour!(ax2, xpoints, ypoints, zpoints, data, 
+        #     transparent=true,
+        #     alpha=0.2, levels=contour_levels
+        # )
+        volume!(ax2, xpoints, ypoints, zpoints, data, 
+            algorithm=:iso, isorange=0.5, colormap=:hsv,
+            colorrange=(0,0.01)
+        )
+        # Colorbar(fig2[:, end+1], vol, label=L"\dot{V}(x) \leq 0")
+        # rowsize!(fig2.layout, 1, ax2.scene.px_area[].widths[2])
+    end
 
     # # Scatter plot of Monte Carlo samples
     if with_samples

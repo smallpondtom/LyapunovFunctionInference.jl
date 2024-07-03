@@ -49,6 +49,20 @@ function Stable3D()
 end
 
 
+# Stable 3D with analytical DoA
+function Stable3D2()
+    A = -1.0I(3)
+    G = LnL.makeCubicOp(
+        3, 
+        [(1,1,1,1), (1,2,2,1), (1,3,3,1), 
+         (2,1,1,2), (2,2,2,2), (2,3,3,2),
+         (3,1,1,3), (3,2,2,3), (3,3,3,3)], 
+        [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    )
+    return LnL.Operators(A=A, G=G, E=LnL.G2E(G))
+end
+
+
 # Nonlinear pendulum
 function NonlinearPendulum()
     f = (x) -> [x[2]; -sin(x[1]) - 0.5*x[2]]
