@@ -27,6 +27,7 @@ const LFI = LyapunovFunctionInference
 include("utilities/grf.jl")
 include("utilities/plot_theme.jl")
 include("utilities/plotting.jl")
+include("utilities/verfication.jl")
 
 
 ###############
@@ -72,7 +73,7 @@ Tdim_ds = size(1:DS:burgers.time_dim, 1)  # downsampled time dimension
 ###########################################################
 ## Generate initial condition from a Gaussian random field
 ###########################################################
-τ = 5
+τ = 1
 α = 1
 klgrf = KLGRF(τ=τ, α=α, BC="P")
 
@@ -83,7 +84,7 @@ with_theme(ace_light) do
     lines = []
     labels = []
     for n in [1, 5, 10, 20, 50, 100]
-        ui = klgrf(burgers.xspan, n, burgers.spatial_domain[2])
+        ui = klgrf(burgers.xspan, n, burgers.spatial_domain[2], 1e8)
         ln = lines!(ax, burgers.xspan, ui)
         push!(lines, ln)
         push!(labels, "N = $n")
@@ -210,6 +211,17 @@ end
 fig1 = plot_stability_radii(ρskp_r, ρstar1_r, rmin:rmax, ace_light) 
 
 
+###############################
+## Verify the stability radius
+###############################
+fig2 = verify_stability_radius(
+    ρstar1_r[end], [op_int.A, op_int.F], Vrmax, burgers.tspan, burgers.xspan,
+    Dict(:τ=>1:0.1:5, :α=>0.1:0.1:2.0, :N=>1:10, :σ=>1:15), 
+    klgrf, burgers.integrate_model, ace_light;
+    max_iter=1000, radius_factor=nothing, 
+)
+
+
 #####################################
 ## Intrusive LyapInf for OpInf model
 #####################################
@@ -255,269 +267,3 @@ println("Optimal max level surface: ", cstar2)
 println("SKP stability radius: ", ρskp)
 println("Non-optimized stability radius from LyapInf: ", ρmin)
 println("Optimal max stability radius from LyapInf: ", ρstar2)
-
-
-
-
-##############################################
-## Plot the DoA for all reduced dimensions
-##############################################
-function interpolate_extrapolate_column(v)
-    # Find valid (non-NaN and non-zero) indices and corresponding values
-    valid_indices = findall(x -> !isnan(x) && x != 0, v)
-    valid_values = v[valid_indices]
-
-    if isempty(valid_indices)
-        return v  # Return original if no valid points
-    end
-
-    # Extrapolate at the beginning if needed
-    if isnan(v[1]) || iszero(v[1])
-        if length(valid_indices) > 1
-            slope = (valid_values[2] - valid_values[1]) / (valid_indices[2] - valid_indices[1])
-            v[1] = valid_values[1] - slope * (valid_indices[1] - 1)
-        else
-            v[1] = valid_values[1]  # Use the single valid value if only one exists
-        end
-    end
-
-    # Interpolate missing values
-    for i in 2:length(v) - 1
-        if isnan(v[i]) || v[i] == 0
-            lower_index = findlast(j -> j < i, valid_indices)
-            upper_index = findfirst(j -> j > i, valid_indices)
-            if isnothing(lower_index) || isnothing(upper_index)
-                continue  # Skip if there's no surrounding valid values
-            end
-            # Linear interpolation
-            v[i] = ((valid_values[lower_index] * (valid_indices[upper_index] - i) +
-                     valid_values[upper_index] * (i - valid_indices[lower_index])) /
-                    (valid_indices[upper_index] - valid_indices[lower_index]))
-        end
-    end
-
-    # Extrapolate at the end if needed
-    if isnan(v[end]) || iszero(v[end])
-        if length(valid_indices) > 1
-            slope = (valid_values[end] - valid_values[end - 1]) / (valid_indices[end] - valid_indices[end - 1])
-            v[end] = valid_values[end] + slope * (length(v) - valid_indices[end])
-        else
-            v[end] = valid_values[end]  # Use the single valid value if only one exists
-        end
-    end
-
-    return v
-end
-##
-ρ_all = zeros(rmax,3)
-ρskp_all = zeros(rmax,2)
-fig2 = Figure(size=(900,600), fontsize=20)
-ax = Axis(fig2[1,1],
-    ylabel=L"DoA $$",
-    xlabel=L"reduced dimension, $r$",
-    xticks=rmin:rmax,
-    yscale=log10,
-)
-for (i,r) in enumerate(rmin:rmax)
-    # Intrusive POD
-    P = P_int[1:r, 1:r]
-    A = op_int.A[1:r, 1:r]
-    H = LnL.extractH(op_int.H, r)
-    F = LnL.extractF(op_int.F, r)
-    V = (x) -> x' * P * x
-    Vdot = (x) -> x' * P * A * x + x' * P * F * (x ⊘ x)
-    c_star = LFI.doa_sampling(
-        V,
-        Vdot,
-        1e6, r, (-100,100);
-        method="memory", history=false, uniform_state_space=true
-    )
-    ρ_all[i,1] = sqrt(c_star/maximum(eigvals(P)))
-    ρskp_all[i,1] = LFI.skp_stability_rad(A, H, Q_int[1:r,1:r])
-
-    # OpInf
-    P = P_inf[1:r, 1:r]
-    A = op_inf.A[1:r, 1:r]
-    H = LnL.extractH(op_inf.H, r)
-    F = LnL.extractF(op_inf.F, r)
-    V = (x) -> x' * P * x
-    Vdot = (x) -> x' * P * A * x + x' * P * F * (x ⊘ x)
-    c_star = LFI.doa_sampling(
-        V,
-        Vdot,
-        1e6, r, (-100,100);
-        method="memory", history=false, uniform_state_space=true
-    )
-    ρ_all[i,2] = sqrt(c_star/maximum(eigvals(P)))
-    ρskp_all[i,2] = LFI.skp_stability_rad(A, H, Q_inf[1:r,1:r])
-
-    # Non-intrusive
-    P = P_star[1:r, 1:r]
-    A = op_int.A[1:r, 1:r]
-    H = LnL.extractH(op_int.H, r)
-    F = LnL.extractF(op_int.F, r)
-    V = (x) -> x' * P * x
-    Vdot = (x) -> x' * P * A * x + x' * P * F * (x ⊘ x)
-    c_star = LFI.doa_sampling(
-        V,
-        Vdot,
-        1e6, r, (-100,100);
-        method="memory", history=false, uniform_state_space=true
-    )
-    ρ_all[i,3] = sqrt(c_star/maximum(eigvals(P)))
-end
-ρ_all_save = copy(ρ_all)
-ρ_all = mapslices(interpolate_extrapolate_column, ρ_all; dims=1)
-scatterlines!(ax, rmin:rmax, ρ_all[:,1], label="POD")
-scatterlines!(ax, rmin:rmax, ρ_all[:,2], label="OpInf")
-scatterlines!(ax, rmin:rmax, ρ_all[:,3], label="Non-intrusive")
-scatterlines!(ax, rmin:rmax, ρskp_all[:,1], label="POD (SKP)", linestyle=:dash)
-scatterlines!(ax, rmin:rmax, ρskp_all[:,2], label="OpInf (SKP)", linestyle=:dash)
-fig2[1,2] = Legend(fig2, ax)
-display(fig2)
-
-
-
-##################
-## Verify DoA
-##################
-## Function
-function verify_DoA(
-    op, ic_param_bnd, ic_func; 
-    Vr=nothing, max_iter=500, full=true, xticks=false, xlim=false, legend_loc=:top
-)
-    fig = Figure(size=(900,600), fontsize=20)
-    if full
-        ax = Axis(fig[1,1],
-            ylabel=L"\log\left(\frac{\max\Vert\mathbf{x}(t)\Vert_2}{\Vert\mathbf{x}_0\Vert_2}\right)",
-            xlabel=L"\Vert\mathbf{x}_0\Vert_2",
-        )
-    else
-        ax = Axis(fig[1,1],
-            ylabel=L"\log\left(\frac{\max\Vert\hat{\mathbf{x}}(t)\Vert_2}{\Vert\hat{\mathbf{x}}_0\Vert_2}\right)",
-            xlabel=L"\Vert\hat{\mathbf{x}}_0\Vert_2",
-        )
-    end        
-
-    A, F = op.A, op.F
-    N = length(ic_param_bnd)
-    ρ_true = Inf
-    for _ in 1:max_iter
-        foo = zeros(N)
-        for (i, p) in enumerate(ic_param_bnd)
-            foo[i] = rand(Uniform(p[1], p[2]), 1, 1)[1]
-        end        
-
-        if full
-            ic_ = ic_func(foo...)
-            ic_norm = norm(ic_)
-            states = burgers.semiImplicitEuler(A, F, burgers.t, ic_)
-        else
-            ic_ = ic_func(foo...)
-            ic_ = Vr' * ic_  # Project the initial condition to the reduced space
-            ic_norm = norm(ic_)
-            states = burgers.semiImplicitEuler(A, F, burgers.t, ic_)
-        end
-
-        if any(isnan.(states)) || any(isinf.(states))
-            scatter!(ax, ic_norm, 0, color=:black, label="", marker=:x, markersize=15)
-
-            # Update the estimated true DoA
-            if ρ_true > ic_norm
-                ρ_true = ic_norm
-            end
-        else
-            state_norms = norm.(eachcol(states), 2)
-            max_norm = maximum(state_norms)
-            
-            # Check if the maximum norm throughout the trajectory stays within the domain of attraction
-            if max_norm <= ic_norm
-                scatter!(ax, ic_norm, log.(max_norm ./ ic_norm), color=:green3, strokewidth=0, label="")
-            else
-                scatter!(ax, ic_norm, log.(max_norm ./ ic_norm), color=:red, strokewidth=0, label="")
-
-                # Update the estimated true DoA
-                if ρ_true > ic_norm
-                    ρ_true = ic_norm
-                end
-            end
-        end
-    end
-    vlines!(ax, ρ_true, color=:blue3, linestyle=:dash, label="")
-
-    # Legend
-    elem1 = MarkerElement(color=:green3, markersize=10, marker=:circle, strokewidth=0)
-    elem2 = MarkerElement(color=:red, markersize=10, marker=:circle, strokewidth=0)
-    elem3 = MarkerElement(color=:black, markersize=15, marker=:x)
-    elem4 = LineElement(color=:blue3, linestyle=:dash, linewidth=3)
-    Legend(fig[1,2],
-        [elem1, elem2, elem3, elem4], 
-        [
-            L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
-            L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
-            L"Unstable: NaN or Inf detected $$",
-            L"True DoA: %$(round(ρ_true,digits=4)) $$",
-        ], rowgap = 8
-    )
-    return ρ_true, fig
-end
-
-# Initial Condition: exp.(-a * cos.(π .* x .+ b).^2) .+ c
-## full
-ρ_true1, fig3 = verify_DoA(
-    op_fom, ([0.001, 300], [-100, 100], [-100, 100]), IC[:f];
-    max_iter=1e3,
-)
-display(fig3)
-
-## POD-Intrusive model
-ρ_true2, fig4 = verify_DoA(
-    op_int, ([0.001, 200], [-80, 80], [-80, 80]), IC[:f];
-    max_iter=1e3, full=false, Vr=Vrmax
-)
-display(fig4)
-
-# Initial Condition: a*exp.(-b * cos.(π .* x .+ c).^2) .- d
-## POD-Intrusive model
-ic_params = (
-    [-20, 20],
-    [0, 200],
-    [-80, 80],
-    [-80, 80]
-)
-ic_func = (a,b,c,d) -> a*exp.(-b * cos.(π .* burgers.x .+ c).^2) .- d
-ρ_true3, fig5 = verify_DoA(
-    op_int, ic_params, ic_func;
-    max_iter=1e3, full=false, Vr=Vrmax
-)
-display(fig5)
-
-# Initial Condition: a * exp.(-b * cos.(π .* x).^2 .+ c .* sin.(4*π .* x .+ π/3).^2 .- d .* cos.(3*π .* x).^2)
-## POD-Intrusive model
-ic_params = (
-    [-5, 5],
-    [-2, 1],
-    [-1, 2],
-    [-1, 2],
-)
-ic_func = (a,b,c,d) -> a * exp.(-b * cos.(π .* burgers.x).^2 .+ c .* sin.(4*π .* burgers.x .+ π/3).^2 .- d .* cos.(3*π .* burgers.x).^2) 
-ρ_true4, fig6 = verify_DoA(
-    op_int, ic_params, ic_func;
-    max_iter=5e3, full=false, Vr=Vrmax
-)
-display(fig6)
-
-
-# Initial Condition: A * sin(2 * π * ceil(a) * x .+ b)
-## POD-Intrusive model
-ic_params = (
-    [-200, 200],
-    [0.01, 100],
-    [-100, 100],
-)
-ic_func = init_wave = (A,a,b) -> A .* sin.(2 * pi * ceil(a) * burgers.x .+ b) 
-ρ_true5, fig7 = verify_DoA(
-    op_int, ic_params, ic_func;
-    max_iter=5e3, full=false, Vr=Vrmax
-)
-display(fig7)
