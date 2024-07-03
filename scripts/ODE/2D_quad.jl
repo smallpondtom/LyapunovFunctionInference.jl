@@ -132,14 +132,38 @@ if SAMPLE
     fig11 = plot_cstar_convergence(c_all)
     display(fig11)
 end
-x_data = vcat(-5*ones(10), collect(-5:0.1:5), 5*ones(10), collect(-5:0.1:5))
-y_data = vcat(-5 * ones(length(-5:0.1:5)), 2 ./ collect(0.4:0.1:5))
-y_data = vcat(
+# x_data = vcat(-5*ones(10), collect(-5:0.1:5), 5*ones(10), collect(-5:0.1:5))
+# y_data = vcat(
+#     range(-5, stop=5, length=10),
+#     vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5)),
+#     range(5, stop=-5, length=10),
+#     -5 * ones(length(-5:0.1:5))
+# )
+
+# yfunc = (x) -> 3 ./ sinh.(x)
+# yfunc = (x) -> 5 ./ (x .+ x.^2)
+yfunc = (x) -> 3.0 ./ (x .+ 1) ./ log.(x .+ 1)
+# yfunc = (x) -> 2.5 ./ (0.7*x .+ 1) ./ log.(x .+ 1)
+
+a = yfunc(5)
+# b = 0.568
+# b = 0.618
+b = 0.5
+# b = 0.46
+
+x_data = [
+    -5*ones(10), -5:0.1:a, yfunc(5:-0.01:b), 5*ones(10), 5:-0.1:-5
+]
+y_data = [
     range(-5, stop=5, length=10),
-    vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5)),
-    range(5, stop=-5, length=10),
-    -5 * ones(length(-5:0.1:5))
-)
+    5 * ones(length(x_data[2])), 
+    5:-0.01:b,
+    range(b, stop=-5, length=10),
+    -5 * ones(length(x_data[5]))
+]
+tmp = y_data[3]
+x_data = reduce(vcat, x_data)
+y_data = reduce(vcat, y_data)
 poly_points = []
 for i in eachindex(x_data)
     push!(poly_points, (x_data[i],y_data[i]))
@@ -148,9 +172,10 @@ fig12 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-5,5), (-5,5);
     heatmap_lb=-30, meshsize=1e-2, ax2title="LyapInf",
     with_samples=false, with_training_data=true, training_data=X,
-    analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
+    # analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
+    analytical_doa=hcat(yfunc(tmp),tmp),
     poly_points=poly_points,
-    with_Vdot_area=true,
+    with_Vdot_area=true, with_streamplot=true
 )
 display(fig12)
 

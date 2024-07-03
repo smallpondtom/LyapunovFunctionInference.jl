@@ -109,7 +109,7 @@ end
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
-         poly_points=[], with_Vdot_area=true)
+         poly_points=[], with_Vdot_area=true, with_streamplot=true)
     with_theme(theme_latexfonts()) do
         figsize = with_Vdot_area ? (900,900) : (625,800)
         fig2 = Figure(size=figsize, fontsize=35)
@@ -173,11 +173,13 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=5)
 
         # Vector field of state trajectories
-        f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
-            (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
-            (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
-        )
-        streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4)
+        if with_streamplot
+            f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
+                (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
+                (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+            )
+            streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(64,64,64))
+        end
 
         # Plot the training data
         if with_training_data
