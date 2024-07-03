@@ -6,6 +6,18 @@ function Quad2D()
     return LnL.Operators(A=A, F=F, H=H)
 end
 
+
+# Lotka-Volterra predator-prey model
+function LotkaVolterra()
+    A = zeros(2,2)
+    A[1,1] = -1.5
+    A[1,2] = -1.5
+    A[2,1] = 3.0
+    H = LnL.makeQuadOp(2, [(1,1,1), (1,2,1), (1,2,2)], [-0.5, -0.5, 1.0])
+    F = LnL.H2F(H)
+    return LnL.Operators(A=A, F=F, H=H)
+end
+
 # 2D cubic example
 function Cubic2D()
     A = [-1.0 0.0; 0.0 -1.0]

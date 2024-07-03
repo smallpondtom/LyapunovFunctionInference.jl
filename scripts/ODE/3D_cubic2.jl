@@ -63,8 +63,8 @@ datasetting = DataSetting(
 
 # Import or generate the data depending on the constantsj
 if IMPORTDATA
-    global X = readdlm("scripts/ODE/data/3D_cubic/X.csv", ',')
-    global Xdot = readdlm("scripts/ODE/data/3D_cubic/Xdot.csv", ',')
+    global X = readdlm("scripts/ODE/data/3D_cubic2/X.csv", ',')
+    global Xdot = readdlm("scripts/ODE/data/3D_cubic2/Xdot.csv", ',')
 else
     if FIXED_IC
         ϕ = range(0, stop=π, length=datasetting.num_ic)
@@ -80,8 +80,8 @@ end
 
 ## Save the data
 if SAVEDATA
-    writedlm("scripts/ODE/data/3D_cubic/X.csv", X, ",")
-    writedlm("scripts/ODE/data/3D_cubic/Xdot.csv", Xdot, ",")
+    writedlm("scripts/ODE/data/3D_cubic2/X.csv", X, ",")
+    writedlm("scripts/ODE/data/3D_cubic2/Xdot.csv", Xdot, ",")
 end
 
 
@@ -240,9 +240,9 @@ display(GLMakie.Screen(), fig36)
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/3D_cubic/intrusive.png", fig32)
-    save("scripts/ODE/plot/3D_cubic/nonintrusive.png", fig33)
-    save("scripts/ODE/plot/3D_cubic/comparison.png", fig34)
-    save("scripts/ODE/plot/3D_cubic/verify.png", fig35)
-    save("scripts/ODE/plot/3D_cubic/intrusive_and_nonintrusive.png", fig36)
+    save("scripts/ODE/plot/3D_cubic2/intrusive.png", fig32)
+    save("scripts/ODE/plot/3D_cubic2/nonintrusive.png", fig33)
+    save("scripts/ODE/plot/3D_cubic2/comparison.png", fig34)
+    save("scripts/ODE/plot/3D_cubic2/verify.png", fig35)
+    save("scripts/ODE/plot/3D_cubic2/intrusive_and_nonintrusive.png", fig36)
 end
