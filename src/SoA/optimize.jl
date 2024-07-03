@@ -22,8 +22,8 @@ function opt_quad_maxlevelsurface(H::AbstractArray{T}, P::AbstractArray{T}, R::A
     n = size(H,1)
 
     # Compute the Cholesky decomposition of the P and R matrices
-    Pf = cholesky(P).L
-    Rf = cholesky(R).L
+    Pf = cholesky(P).U
+    Rf = cholesky(R).U
 
     # Compute the affine-linear representation of the quadratic term
     Htilde = affinelinear_quad(H)
@@ -55,7 +55,7 @@ function opt_quad_maxlevelsurface(H::AbstractArray{T}, P::AbstractArray{T}, R::A
     end
 
     # Define the objective
-    J2 = ((Pf ⊗ Rf) \ Ψ2) / Rf'
+    J2 = ((Pf' ⊗ Rf') \ Ψ2) / Rf
 
     # Define the optimization problem (minimize the spectral norm of J2)
     JuMP.@variable(model, t)
@@ -79,8 +79,8 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
     n = size(G,1)
 
     # Compute the Cholesky decomposition of the P and R matrices
-    Pf = cholesky(P).L
-    Rf = cholesky(R).L
+    Pf = cholesky(P).U
+    Rf = cholesky(R).U
 
     # Compute the affine-linear representation of the cubic term
     Gtilde = affinelinear_cubic(G)
@@ -158,7 +158,7 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
     end
 
     # Define the objective
-    J3 = ((Pf ⊗ Rf) \ Ψ3) / (Pf' ⊗ Rf')
+    J3 = ((Pf' ⊗ Rf') \ Ψ3) / (Pf ⊗ Rf)
 
     # Define the optimization problem (minimize the max eigenvalue of J3)
     JuMP.@variable(model, t)
