@@ -1,9 +1,17 @@
-# Lotka-Volterra Predator-Prey model
+# 2D quadratic example
 function Quad2D() 
     A = [-2.0 0.0; 0.0 -1.0]
     H = LnL.makeQuadOp(2, [(1,2,1), (1,2,2)], [1.0, 1.0])
     F = LnL.H2F(H)
     return LnL.Operators(A=A, F=F, H=H)
+end
+
+# 2D cubic example
+function Cubic2D()
+    A = [-1.0 0.0; 0.0 -1.0]
+    G = LnL.makeCubicOp(2, [(1,1,2,1)], [2.0])
+    E = LnL.G2E(G)
+    return LnL.Operators(A=A, E=E, G=G)
 end
 
 # Van der Pol oscillator (cubic)
