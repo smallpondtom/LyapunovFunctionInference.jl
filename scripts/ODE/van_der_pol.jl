@@ -88,10 +88,10 @@ datasetting = DataSetting(
     ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                   # down-sampling
-    x0_bnds=(-1.5, 1.5),    # initial condition bounds
+    x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="C",         # model type
     keep_unstable=true,
-    filter_tol=5,
+    filter_tol=3,
 )
 
 # Import or generate data depending on the constants
@@ -171,11 +171,11 @@ if SAMPLE
 end
 fig22 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-0.002, meshsize=1e-2, ax2title="LyapInf", dims="C",
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="E2: LyapInf", dims="C",
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
-    with_Vdot_area=true
+    with_Vdot_area=true, with_streamplot=true, with_colorbar=false
 )
 display(fig22)
 
@@ -233,11 +233,11 @@ if SAMPLE
 end
 fig24 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-100, meshsize=1e-2, ax2title="NI-LyapInf", dims="C",
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="NI-LyapInf", dims="C",
     with_samples=false, with_training_data=true, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
-    with_Vdot_area=false
+    with_Vdot_area=true, with_streamplot=true, with_colorbar=false 
 )
 display(fig24)
 
@@ -246,7 +246,7 @@ display(fig24)
 ## Plot the comparison of LyapInf & NI-LyapInf
 ###############################################
 fig25 = plot_doa_comparison_results(
-    ops.A, ops.E, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3), ρ_est; 
+    ops.A, ops.E, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-3,3), (-3,3), ρskp; 
     meshsize=1e-2, dims=3
 )
 display(fig25)
@@ -256,7 +256,7 @@ display(fig25)
 ## Verify the SoA using Monte Carlo
 ####################################
 ρ_mc, fig26 = verify_doa(
-    ρ_star1, ρ_star2, ρ_est,
+    ρstar1, ρstar2, ρskp,
     ([ops.A, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
     (-3.0,3.0), 5000; M=1.0, dim=datasetting.N
 )
@@ -267,7 +267,7 @@ display(fig26)
 ## Plot both LyapInf and NI-LyapInf on the same figure
 #######################################################
 fig27 = plot_both_doa_results(
-    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-3.5,3.5), (-3.5,3.5); 
+    ops, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-3.5,3.5), (-3.5,3.5); 
     heatmap_lb=-100, meshsize=1e-2, dims="C", with_training_data=true, training_data=X
 )
 display(fig27)
@@ -277,7 +277,7 @@ display(fig27)
 ## Plot both LyapInf and NI-LyapInf with unadjusted surface level
 ##################################################################
 fig28 = plot_both_doa_results(
-    ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, (-21,21), (-21,21); 
+    ops, cstar1, cstar2, P1, P2, Vdot1, Vdot2, (-21,21), (-21,21); 
     heatmap_lb=-500, meshsize=1e-2, dims="C", with_unadjusted_level=true
 )
 display(fig28)

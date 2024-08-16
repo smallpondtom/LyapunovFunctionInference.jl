@@ -107,6 +107,20 @@ function TrigExp()
 end
 
 
+# Nonlinear example by Chesi
+function TrigExp2()
+    A = zeros(2,2)
+    A[1,1] = -1.0
+    A[1,2] = 1.0
+    A[2,1] = -1.0
+    A[2,2] = -1.0
+    H = LnL.makeQuadOp(2, [(1,2,2)], [1.0])
+    F = LnL.H2F(H)
+    f = (x) -> A*x + F*(x ⊘ x) + [0.5 * (exp(x[1]) - 1.0); x[1] * cos(max(min(x[1],1e6),-1e6))]
+    return f
+end
+
+
 ## ODE models
 function lin_quad_model!(xdot, x, p, t)
     A, F = p[1], p[2]

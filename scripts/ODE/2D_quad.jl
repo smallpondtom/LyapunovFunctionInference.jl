@@ -50,7 +50,7 @@ ops = Quad2D()  # Get the operators
 # Define the data settings
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=8,              # number of initial conditions
+    num_ic=16,              # number of initial conditions
     ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                 # down-sampling
@@ -170,12 +170,12 @@ for i in eachindex(x_data)
 end
 fig12 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-5,5), (-5,5);
-    heatmap_lb=-30, meshsize=1e-2, ax2title="LyapInf",
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="E1: LyapInf",
     with_samples=false, with_training_data=true, training_data=X,
     # analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
     analytical_doa=hcat(yfunc(tmp),tmp),
     poly_points=poly_points,
-    with_Vdot_area=true, with_streamplot=true
+    with_Vdot_area=true, with_streamplot=true, with_colorbar=false
 )
 display(fig12)
 
@@ -232,11 +232,12 @@ if SAMPLE
 end
 fig14 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-5,5), (-5,5);
-    heatmap_lb=-30, meshsize=1e-2, ax2title="NI-LyapInf",
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="NILyapInf",
     with_samples=false, with_training_data=true, training_data=X,
-    analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
+    # analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
+    analytical_doa=hcat(yfunc(tmp),tmp),
     poly_points=poly_points,
-    with_Vdot_area=true,
+    with_Vdot_area=true, with_streamplot=true, with_colorbar=false
 )
 display(fig14)
 

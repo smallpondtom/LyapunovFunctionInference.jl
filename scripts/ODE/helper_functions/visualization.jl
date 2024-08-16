@@ -109,10 +109,11 @@ end
 function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
-         poly_points=[], with_Vdot_area=true, with_streamplot=true)
+         poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
+         integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true)
     with_theme(theme_latexfonts()) do
-        figsize = with_Vdot_area ? (900,900) : (625,800)
-        fig2 = Figure(size=figsize, fontsize=35)
+        figsize = with_Vdot_area && with_colorbar ? (900,900) : (600,700)
+        fig2 = Figure(size=figsize, fontsize=35, figure_padding=(with_colorbar ? (0,10,0,0) : (-40,0,0,0)))
         ax2 = Axis(fig2[1,1],
             title=ax2title,
             xlabel=L"x_1",
@@ -132,17 +133,32 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         if with_Vdot_area
             data = [Vdot([x,y]) for x=xpoints, y=ypoints]
             hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
-            Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
-            rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
+            if with_colorbar
+                Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
+                rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
+            end
         end
 
         # Plot the analytical DoA if provided
         if !isnothing(analytical_doa)
-            lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
-            α = with_Vdot_area ? 0.4 : 0.5
-            poly!(ax2, Point2f[poly_points...], color=(:green, α), strokecolor=:transparent)
-            bd = [PolyElement(color=(:green,α), strokecolor=:transparent, strokewidth=1),
-            LineElement(color=:green, linestyle=:solid)]
+            # Sample the true DoA if provided
+            if sample_true_doa
+                ops, ti, tf, dt, type = integration_params
+                tmp_points = [[xi, yi] for xi in xrange[1]:sample_width:xrange[2], yi in yrange[1]:sample_width:yrange[2]]
+                for x0 in tmp_points
+                    data, _, _ = integrate_model(ops, x0, ti, tf, dt, type, 2)
+                    # Plot the sample if it is within the true DoA
+                    if norm(data[:,end], 2) <= rr
+                        scatter!(ax2, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.7, markersize=10)
+                    end
+                end
+                bd = PolyElement(color=(:green3,0.7), strokecolor=:transparent, strokewidth=1)
+            else
+                lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
+                poly!(ax2, Point2f[poly_points...], color=(:green3, 0.7), strokecolor=:transparent)
+                bd = [PolyElement(color=(:green3,0.7), strokecolor=:transparent, strokewidth=1),
+                LineElement(color=:green, linestyle=:solid)]
+            end
         end
 
 
@@ -190,14 +206,29 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                             points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
 
         if isnothing(analytical_doa)
-            Legend(fig2[2,:], [l1, l2, elem_3], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$"],
-                    orientation=:horizontal, tellwidth=true, tellheight=true,
-                    framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
+            if with_colorbar
+                Legend(fig2[2,:], [l1, l2, elem_3], [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$"],
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
+                        framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
+            else
+                pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
+                Legend(fig2[2,:], [l1, l2, elem_3, pol], [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$", L"\dot{V}\leq 0"],
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
+                        framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
+            end
         else
-            Legend(fig2[2,:], [l1, l2, elem_3, bd], 
-                    [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}", L"training data$$", L"Analytical DoA$$"],
-                    orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=2, 
-                    framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
+            if with_colorbar
+                Legend(fig2[2,:], [l1, l2, elem_3, bd], 
+                        [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$", L"true DoA$$"],
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=2, 
+                        framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
+            else
+                pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
+                Legend(fig2[2,:], [l1, l2, elem_3, bd, pol], 
+                        [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$", L"true DoA$$", L"\dot{V}\leq 0"],
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=3, 
+                        framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
+            end
         end
         return fig2
     end
@@ -205,7 +236,7 @@ end
 
 
 function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange;
-         heatmap_lb=-100, meshsize=1e-3, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q",
+         heatmap_lb=-100, meshsize=1e-3, ax1title="LyapInf", ax2title="NILyapInf", dims="Q",
          with_unadjusted_level=false, training_data=[], with_training_data=false)
     fig = Figure(size=(1800,1000))
 
@@ -267,7 +298,7 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
         scatter!(ax1, training_data[1,:], training_data[2,:], color=:blue, alpha=0.6, markersize=7)
     end
 
-    # NI-LyapInf
+    # NILyapInf
     ax2 = Axis(fig[1,2],
         title=ax2title,
         xlabel=L"x_1",
@@ -429,7 +460,7 @@ end
 
 # Plot the DoA results for 3D
 function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange, zrange;
-         meshsize=1e-2, ax1title="LyapInf", ax2title="NI-LyapInf", dims="Q", with_streamplot=true,
+         meshsize=1e-2, ax1title="LyapInf", ax2title="NILyapInf", dims="Q", with_streamplot=true,
          with_training_data=false, training_data=[])
     fig = Figure(size=(1900,800))
 
@@ -481,7 +512,7 @@ function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, x
                  training_data[3,:], color=:orange, alpha=0.6, markersize=7)
     end
 
-    # NI-LyapInf
+    # NILyapInf
     ax2 = Axis3(fig[1,2],
         title=ax2title,
         xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
@@ -644,7 +675,7 @@ end
 
 
 # Function to verify the actual domain of attraction using Monte-Carlo sampling
-function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; M=1, dim=2)
+function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_iter; M=1, dim=2, rr=0.1)
     # Initialize the plot
     fig = Figure(size=(1000,600))
     ax = Axis(fig[1:3,1:3],
@@ -667,10 +698,11 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
         data, _, _ = integrate_model(ops, x0, ti, tf, dt, type, dim)
         δ = norm(data[:,1], 2)
         ϵ = maximum(norm.(eachcol(data), 2))
+        ϵf = norm(data[:,end], 2)
         η = ϵ / δ
 
         # Plot the sample
-        if η <= M
+        if η <= M && ϵf <= rr
             scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.9)
         else
             scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0, alpha=0.9)
@@ -709,7 +741,7 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
                 L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
                 L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
@@ -721,7 +753,7 @@ function verify_doa(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, max_i
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
                 L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
                 L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
@@ -731,7 +763,7 @@ end
 
 
 # Function to verify the actual domain of attraction using Monte-Carlo sampling for nonpolynomial nonlinear model
-function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
+function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2, rr=0.1)
     # Initialize the plot
     fig = Figure(size=(1000,600))
     ax = Axis(fig[1:3,1:3],
@@ -754,10 +786,11 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
         data, _, _ = integrate_model(ops, x0, ti, tf, dt, type, dim)
         δ = norm(data[:,1], 2)
         ϵ = maximum(norm.(eachcol(data), 2))
+        ϵf = norm(data[:,end], 2)
         η = ϵ / δ
 
         # Plot the sample
-        if η <= M
+        if η <= M && ϵf <= rr
             scatter!(ax, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.9)
         else
             scatter!(ax, data[1,1], data[2,1], color=:red, label="", strokewidth=0, alpha=0.9)
@@ -787,7 +820,7 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq $ %$(M)$\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
-                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     else
@@ -797,7 +830,7 @@ function verify_doa(ρ_nonint, integration_params, domain, max_iter; M=1, dim=2)
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~\leq~\Vert\textbf{x}_0\Vert_2$", 
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
-                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
             ], L"Stability Radii $$", rowgap = 8, labelsize=25, titlesize=28
         )
     end
@@ -953,7 +986,7 @@ function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, ma
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>$ %$(M)$\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
                 L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
                 L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ]
         else
@@ -962,7 +995,7 @@ function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, ma
                 L"$\max\Vert\textbf{x}(t)\Vert_2 ~>~\Vert\textbf{x}_0\Vert_2$",
                 L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
                 L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
-                L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+                L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
                 L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
             ]
         end
@@ -971,7 +1004,7 @@ function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, ma
         labels = [
             L"MC Estimate SoA: %$(round(ρ_est,digits=4)) $$",
             L"LyapInf SoA: %$(round(ρ_int,digits=4)) $$",
-            L"NI-LyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
+            L"NILyapInf SoA: %$(round(ρ_nonint,digits=4)) $$",
             L"SKP-SoA: %$(round(ρ_skp,digits=4)) $$"
         ]
     end
