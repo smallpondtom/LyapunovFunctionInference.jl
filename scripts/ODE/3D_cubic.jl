@@ -219,7 +219,7 @@ display(GLMakie.Screen(), fig35)
 ρ_mc, fig35 = verify_doa_3D(
     ρstar1, ρstar2, ρskp,
     ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    (-3.0,3.0), 12000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
+    (-3.0,3.0), 1000; M=1.0, dim=datasetting.N, animate=false, show_samples_3d=true, 
     every_k_loop_sample_2d=2
 )
 display(GLMakie.Screen(), fig35)
@@ -236,6 +236,16 @@ fig36 = plot_both_doa_results_3D(
 display(GLMakie.Screen(), fig36)
 
 
+##################
+## Plot for paper
+##################
+fig37 = plot_combine_3d(
+    cstar1, ρstar1, P1, Vdot1, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
+    ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
+    12000; meshsize=2.0e-2, ax2title=L"E5: LyapInf$$", dims="QC", training_data=X, dim=3, δ=0.1,
+    views=[0.0, 0.8pi, 0.05pi]
+)
+
 ####################
 ## Save the figures
 ####################
@@ -245,4 +255,5 @@ if SAVEFIG
     save("scripts/ODE/plot/3D_cubic/comparison.png", fig34)
     save("scripts/ODE/plot/3D_cubic/verify.png", fig35)
     save("scripts/ODE/plot/3D_cubic/intrusive_and_nonintrusive.png", fig36)
+    save("scripts/ODE/plot/3D_cubic/3d_summary.png", fig37)
 end

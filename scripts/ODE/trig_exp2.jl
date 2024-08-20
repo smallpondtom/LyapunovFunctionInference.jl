@@ -38,7 +38,7 @@ include("helper_functions/visualization.jl")
 SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = true  # To reproduce the results in paper, set this to true
-SAVEDATA = true    # To reproduce the results in paper, set this to false
+SAVEDATA = false    # To reproduce the results in paper, set this to false
 FIXED_IC = false
 
 

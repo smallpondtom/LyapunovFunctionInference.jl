@@ -1021,3 +1021,205 @@ function verify_doa_3D(ρ_int, ρ_nonint, ρ_skp, integration_params, domain, ma
 
     return ρ_est, fig
 end
+
+
+function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integration_params, max_iter;
+                         meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q", 
+                         training_data=[], dim=3, δ=0.1, views=[0.2,0.8π,0.05π])
+    # Initialize the plot
+    fig = Figure(size=(1200,1100))
+
+    # Cross-sections of each 2D plane
+    ax11 = Axis(fig[5:6,1:2],
+        xlabel=L"x_1", ylabel=L"x_2",
+        xlabelsize=30, ylabelsize=30,
+        limits=(xrange..., yrange...),
+        aspect=DataAspect()
+    )
+    ax12 = Axis(fig[5:6,3:4],
+        xlabel=L"x_1", ylabel=L"x_3",
+        xlabelsize=30, ylabelsize=30,
+        limits=(xrange..., zrange...),
+        aspect=DataAspect()
+    )
+    ax13 = Axis(fig[5:6,5:6],
+        xlabel=L"x_2", ylabel=L"x_3",
+        xlabelsize=30, ylabelsize=30,
+        limits=(yrange..., zrange...),
+        aspect=DataAspect()
+    )
+
+    # 3D plot
+    ax2 = Axis3(fig[1:4,1:4],
+        title=ax2title, titlesize=32, titlegap=0.0,
+        xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        xlabelsize=30, ylabelsize=30, zlabelsize=30,
+        limits=(xrange..., yrange..., zrange...),
+        perspectiveness=views[1], azimuth=views[2], elevation=views[3], 
+        aspect=(1,1,1)
+    )
+    # colsize!(fig.layout, 1, Aspect(1, 1.0))
+    colsize!(fig.layout, 5, Aspect(1, 1))
+    colsize!(fig.layout, 6, Aspect(1, 1))
+
+
+    #####################
+    # Details of 3D plot 
+    #####################
+    xi, xf = xrange[1], xrange[2]
+    yi, yf = yrange[1], yrange[2]
+    zi, zf = zrange[1], zrange[2]
+    xpoints = xi:meshsize:xf
+    ypoints = yi:meshsize:yf
+    zpoints = zi:meshsize:zf
+
+    # Heatmap to show area where Vdot > 0
+    data = [Vdot([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
+    data = data .* (data .>= 0)
+    volume!(ax2, xpoints, ypoints, zpoints, data, 
+        algorithm=:iso, isorange=0.5, colormap=:hsv,
+        colorrange=(0,0.01)
+    )
+
+    # Plot the Lyapunov function ellipse
+    Λ, V = eigen(P)
+    a = sqrt(c_star/Λ[1])
+    b = sqrt(c_star/Λ[2])
+    c = sqrt(c_star/Λ[3])
+    M(u,v) = [a*cos(u)*sin(v), b*sin(u)*sin(v), c*cos(v)]  # ellipsoid
+    RM(u,v) = V * M(u,v)  # rotated ellipsoid
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
+    wireframe!(ax2, 
+        xs, ys, zs, color=:deepskyblue
+    )
+
+    # Plot the Minimal DoA with single radius
+    foo = maximum(Λ)
+    foo = sqrt(c_star/foo)
+    mesh!(ax2, Sphere(Point3f(0,0,0), foo), color=:green, alpha=0.5, transparency=true)
+
+    # Plot the training data
+    scatter!(ax2, training_data[1,:], training_data[2,:], 
+            training_data[3,:], color=:orange, alpha=0.6, markersize=7)
+
+    ####################
+    # 2D cross-sections 
+    ####################
+    ops, ti, tf, dt, type = integration_params
+    for _ in 1:max_iter
+        lb, ub = xrange
+        x0 = (ub .- lb) .* rand() .+ lb
+        lb, ub = yrange
+        y0 = (ub .- lb) .* rand() .+ lb
+        lb, ub = zrange
+        z0 = (ub .- lb) .* rand() .+ lb
+
+        # Plot the 2D samples
+        data, _, _ = integrate_model(ops, [x0, y0, 0.0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            # scatter!(ax11, data[1,1], data[2,1], color=:green, label="", strokewidth=0) 
+            scatter!(ax11, x0, y0, color=:green, label="", strokewidth=0) 
+        else
+            # scatter!(ax11, data[1,1], data[2,1], color=:red, label="", strokewidth=0) 
+            scatter!(ax11, x0, y0, color=:red, label="", strokewidth=0)
+        end
+
+        data, _, _ = integrate_model(ops, [x0, 0.0, z0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            # scatter!(ax12, data[1,1], data[3,1], color=:green, label="", strokewidth=0) 
+            scatter!(ax12, x0, z0, color=:green, label="", strokewidth=0) 
+        else
+            # scatter!(ax12, data[1,1], data[3,1], color=:red, label="", strokewidth=0)
+            scatter!(ax12, x0, z0, color=:red, label="", strokewidth=0)
+        end
+
+        data, _, _ = integrate_model(ops, [0.0, y0, z0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            # scatter!(ax13, data[2,1], data[3,1], color=:green, label="", strokewidth=0) 
+            scatter!(ax13, y0, z0, color=:green, label="", strokewidth=0) 
+        else
+            # scatter!(ax13, data[2,1], data[3,1], color=:red, label="", strokewidth=0)
+            scatter!(ax13, y0, z0, color=:red, label="", strokewidth=0)
+        end
+    end
+
+    # Plot the circles
+    px = (ρ) -> ρ * cos.(range(0, 2π, length=1000))
+    py = (ρ) -> ρ * sin.(range(0, 2π, length=1000))
+    for ax in [ax11, ax12, ax13]
+        lines!(ax, px(ρ_int), py(ρ_int), color=:black, linestyle=:solid, linewidth=6, label="")
+    end
+
+    # Plot the ellipses
+    # rxy(u) = 1 ./ sqrt.(cos.(u).^2/a^2 + sin.(u).^2/b^2)
+    u = range(0, 2π, length=100)
+    # xs = rxy.(u) .* cos.(u)
+    # ys = rxy.(u) .* sin.(u)
+    xs = a * cos.(u)
+    ys = b * sin.(u)
+    pts = V * [xs'; ys'; zeros(length(u))']
+    # lines!(ax11, xs, ys, color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    lines!(ax11, pts[1,:], pts[2,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+
+    # rxz(v) = 1 ./ sqrt.(sin.(v).^2/a^2 + cos.(v).^2/c^2)
+    v = range(0, 2π, length=100)
+    # xs = rxz.(v) .* sin.(v)
+    # zs = rxz.(v) .* cos.(v)
+    xs = a * sin.(v)
+    zs = c * cos.(v)
+    pts = V * [xs'; zeros(length(v))'; zs']
+    # lines!(ax12, xs, zs, color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    lines!(ax12, pts[1,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+
+    # ryz(v) = 1 ./ sqrt.(sin.(v).^2/b^2 + cos.(v).^2/c^2)
+    # ys = ryz.(v) .* sin.(v)
+    # zs = ryz.(v) .* cos.(v)
+    ys = b * sin.(v)
+    zs = c * cos.(v)
+    pts = V * [zeros(length(v))'; ys'; zs']
+    # lines!(ax13, ys, zs, color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    lines!(ax13, pts[2,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+
+    # Legend 
+    elem1 = LineElement(
+        color=:deepskyblue, strokecolor=:transparent, linewidth=3, linestyle=:solid,
+        points=Point2f[
+            (0,0), (1,0), (1,1), (0,1), (0,0),
+            (0.5,0.0), (0.5,1.0), (0.0,1.0), (0.0,0.5), (1.0,0.5)
+        ]
+    )
+    elem2 = PolyElement(color=:green, strokecolor=:transparent)
+    elem3 = PolyElement(color=:red, strokecolor=:transparent)
+    elem4 = MarkerElement(color=:orange, markersize=25, marker=:circle, strokewidth=0)
+    group_3d = [elem1, elem2, elem3, elem4]
+    labels_3d = [
+        L"\partial\mathcal{S}_{c_*}", 
+        L"\partial\mathcal{B}_{\rho_*}",
+        L"$\dot{V}>0$",
+        L"Training Data$$",
+   ]
+
+    elem5 = MarkerElement(color=:green, markersize=25, marker=:circle, strokewidth=0)
+    elem6 = MarkerElement(color=:red, markersize=25, marker=:circle, strokewidth=0)
+    elem7 = LineElement(color=:deepskyblue, linestyle=:solid, linewidth=8)
+    elem8 = LineElement(color=:black, linestyle=:solid, linewidth=8)
+    group_2d = [elem5, elem6, elem7, elem8]
+    labels_2d = [
+        L"$\textbf{x} \in \mathcal{D}_0$", 
+        L"$\textbf{x}~\notin~\mathcal{D}_0$", 
+        L"\partial\mathcal{S}_{c_*}", 
+        L"$\partial\mathcal{B}_{\rho_*}$$"
+    ]
+    Legend(fig[1:4,5:6], 
+        [group_3d, group_2d], [labels_3d, labels_2d], 
+        ["3D", "2D Planes"],
+        rowgap=10, labelsize=35, groupgap=60, titlesize=28, 
+        labelhalign=:left, patchsize=(40,40)
+    )
+
+    return fig
+end
