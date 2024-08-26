@@ -30,15 +30,16 @@ const LFI = LyapunovFunctionInference
 include("helper_functions/models.jl")
 include("helper_functions/integrate_models.jl")  # load this before visualization.jl
 include("helper_functions/visualization.jl")
+include("helper_functions/generate_ic.jl")
 
 
 #############
 ## CONSTANTS
 #############
-SAMPLE = false
+SAMPLE = true
 SAVEFIG = true
-SAVEDATA = false    # To reproduce the results in paper, set this to FALSE
-IMPORTDATA = false  # To reproduce the results in paper, set this to TRUE
+SAVEDATA = false  
+IMPORTDATA = false 
 FIXED_IC = true
 
 
@@ -66,12 +67,9 @@ if IMPORTDATA
     global Xdot = readdlm("./scripts/ODE/data/2D_quad/Xdot.csv", ',')
 else
     if FIXED_IC
-        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [4.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
-        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
-    else
-        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+        datasetting.ICs, datasetting.num_ic = radial_ic(4.5, datasetting.num_ic)
     end
+    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
 end
 
 ## Save the data
@@ -129,53 +127,20 @@ println("Optimal max stability radius from LyapInf: ", ρstar1)
 ## Plot level surface convergence and SoA for intrusive method
 ###############################################################
 if SAMPLE
-    fig11 = plot_cstar_convergence(c_all)
+    fig11 = plot_cstar_convergence(call)
     display(fig11)
-end
-# x_data = vcat(-5*ones(10), collect(-5:0.1:5), 5*ones(10), collect(-5:0.1:5))
-# y_data = vcat(
-#     range(-5, stop=5, length=10),
-#     vcat(5 * ones(length(-5:0.1:0.3)), 2 ./ collect(0.4:0.1:5)),
-#     range(5, stop=-5, length=10),
-#     -5 * ones(length(-5:0.1:5))
-# )
-
-# yfunc = (x) -> 3 ./ sinh.(x)
-# yfunc = (x) -> 5 ./ (x .+ x.^2)
-yfunc = (x) -> 3.0 ./ (x .+ 1) ./ log.(x .+ 1)
-# yfunc = (x) -> 2.5 ./ (0.7*x .+ 1) ./ log.(x .+ 1)
-
-a = yfunc(5)
-# b = 0.568
-# b = 0.618
-b = 0.5
-# b = 0.46
-
-x_data = [
-    -5*ones(10), -5:0.1:a, yfunc(5:-0.01:b), 5*ones(10), 5:-0.1:-5
-]
-y_data = [
-    range(-5, stop=5, length=10),
-    5 * ones(length(x_data[2])), 
-    5:-0.01:b,
-    range(b, stop=-5, length=10),
-    -5 * ones(length(x_data[5]))
-]
-tmp = y_data[3]
-x_data = reduce(vcat, x_data)
-y_data = reduce(vcat, y_data)
-poly_points = []
-for i in eachindex(x_data)
-    push!(poly_points, (x_data[i],y_data[i]))
 end
 fig12 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-5,5), (-5,5);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="E1: LyapInf",
-    with_samples=false, with_training_data=true, training_data=X,
-    # analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
-    analytical_doa=hcat(yfunc(tmp),tmp),
-    poly_points=poly_points,
-    with_Vdot_area=true, with_streamplot=true, with_colorbar=false
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="2D Quadratic",
+    with_samples=false, with_training_data=false, 
+    with_streamplot=true, training_data=X,
+    integration_params=(
+        [ops.A, ops.F], datasetting.ti, datasetting.tf, 
+        datasetting.dt, datasetting.model_type,
+    ),
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, 
+    analytical_doa=1, mz=8
 )
 display(fig12)
 
@@ -208,7 +173,7 @@ cstar2, call, x_sample = nothing, nothing, nothing
 V2 = (x) -> x' * P2 * x
 Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x)
 if SAMPLE
-    cstar2, call, x_sample = LFI.doa_sampling(
+    cstar2, call, x_sample = LFI.sample_maxlevelsurface(
         V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true,
     )
 else
@@ -233,11 +198,14 @@ end
 fig14 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-5,5), (-5,5);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="NILyapInf",
-    with_samples=false, with_training_data=true, training_data=X,
-    # analytical_doa=hcat(0.4:0.1:5, 2 ./ collect(0.4:0.1:5)),
-    analytical_doa=hcat(yfunc(tmp),tmp),
-    poly_points=poly_points,
-    with_Vdot_area=true, with_streamplot=true, with_colorbar=false
+    with_samples=false, with_training_data=false, training_data=X,
+    with_Vdot_area=true, with_streamplot=true, 
+    integration_params=(
+        [ops.A, ops.F], datasetting.ti, datasetting.tf, 
+        datasetting.dt, datasetting.model_type,
+    ),
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, 
+    analytical_doa=1, mz=10
 )
 display(fig14)
 

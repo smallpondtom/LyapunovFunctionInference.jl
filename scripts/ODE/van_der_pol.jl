@@ -30,12 +30,13 @@ const LFI = LyapunovFunctionInference
 include("helper_functions/models.jl")
 include("helper_functions/integrate_models.jl")  # load this before visualization.jl
 include("helper_functions/visualization.jl")
+include("helper_functions/generate_ic.jl")
 
 
 #############
 ## CONSTANTS
 #############
-SAMPLE = false
+SAMPLE = true
 SAVEFIG = true
 IMPORTDATA = false  # To reproduce the results in paper, set this to true
 SAVEDATA = false    # To reproduce the results in paper, set this to false
@@ -100,12 +101,9 @@ if IMPORTDATA
     global Xdot = readdlm("scripts/ODE/data/van_der_pol/Xdot.csv", ',')
 else
     if FIXED_IC
-        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [1.5 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
-        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
-    else
-        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+        datasetting.ICs, datasetting.num_ic = radial_ic(1.5, datasetting.num_ic)
     end
+    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
 end
 
 ## Save the data
@@ -171,8 +169,8 @@ if SAMPLE
 end
 fig22 = plot_doa_results(
     ops, cstar1, x_sample, P1, Vdot1, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="E2: LyapInf", dims="C",
-    with_samples=false, with_training_data=true, training_data=X,
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="Van der Pol", dims="C",
+    with_samples=false, with_training_data=false, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
     with_Vdot_area=true, with_streamplot=true, with_colorbar=false

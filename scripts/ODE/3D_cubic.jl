@@ -30,6 +30,7 @@ const LFI = LyapunovFunctionInference
 include("helper_functions/models.jl")
 include("helper_functions/integrate_models.jl")  # load this before visualization.jl
 include("helper_functions/visualization.jl")
+include("helper_functions/generate_ic.jl")
 
 
 ############
@@ -55,7 +56,7 @@ datasetting = DataSetting(
     ti=0.0, tf=5.0,         # initial and final time
     dt=0.01,               # time step
     DS=1,                 # down-sampling
-    x0_bnds=(-2.0, 2.0),    # initial condition bounds
+    x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="QC",         # model type
     keep_unstable=true,
     filter_tol=3,
@@ -67,15 +68,9 @@ if IMPORTDATA
     global Xdot = readdlm("scripts/ODE/data/3D_cubic/Xdot.csv", ',')
 else
     if FIXED_IC
-        ϕ = range(0, stop=π, length=datasetting.num_ic)
-        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        angles = vec(collect(Iterators.product(ϕ, θ)))
-        datasetting.ICs = [3 * [sin(ϕ)*cos(θ), sin(ϕ)*sin(θ), cos(ϕ)] for (ϕ, θ) in angles]
-        datasetting.num_ic = length(datasetting.ICs)
-        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
-    else
-        global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+        datasetting.ICs, datasetting.num_ic = radial_ic(3.0, datasetting.num_ic, dim=3)
     end
+    global X, Xdot = generate_data(datasetting, ops)  # Generate the data
 end
 
 ## Save the data
@@ -142,7 +137,7 @@ fig32 = plot_doa_results_3D(
     ops, cstar1, x_sample, P1, Vdot1, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
     meshsize=3e-2, ax2title="Intrusive LyapInf: DoA", dims="QC",
     with_streamplot=false, with_samples=false, animate=false,
-    with_training_data=true, training_data=X
+    with_training_data=false, training_data=X
 )
 display(GLMakie.Screen(), fig32)
 
@@ -242,18 +237,18 @@ display(GLMakie.Screen(), fig36)
 fig37 = plot_combine_3d(
     cstar1, ρstar1, P1, Vdot1, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
     ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    12000; meshsize=2.0e-2, ax2title=L"E5: LyapInf$$", dims="QC", training_data=X, dim=3, δ=0.1,
-    views=[0.0, 0.8pi, 0.05pi]
+    12000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
+    views=[0.0, 0.8pi, 0.05pi], # training_data=X, 
 )
 
 ####################
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/3D_cubic/intrusive.png", fig32)
-    save("scripts/ODE/plot/3D_cubic/nonintrusive.png", fig33)
-    save("scripts/ODE/plot/3D_cubic/comparison.png", fig34)
-    save("scripts/ODE/plot/3D_cubic/verify.png", fig35)
-    save("scripts/ODE/plot/3D_cubic/intrusive_and_nonintrusive.png", fig36)
+    # save("scripts/ODE/plot/3D_cubic/intrusive.png", fig32)
+    # save("scripts/ODE/plot/3D_cubic/nonintrusive.png", fig33)
+    # save("scripts/ODE/plot/3D_cubic/comparison.png", fig34)
+    # save("scripts/ODE/plot/3D_cubic/verify.png", fig35)
+    # save("scripts/ODE/plot/3D_cubic/intrusive_and_nonintrusive.png", fig36)
     save("scripts/ODE/plot/3D_cubic/3d_summary.png", fig37)
 end

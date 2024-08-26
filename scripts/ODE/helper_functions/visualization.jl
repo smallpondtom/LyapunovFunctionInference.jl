@@ -110,7 +110,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
          poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
-         integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true)
+         integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true, mz=10)
     with_theme(theme_latexfonts()) do
         figsize = with_Vdot_area && with_colorbar ? (900,900) : (600,700)
         fig2 = Figure(size=figsize, fontsize=35, figure_padding=(with_colorbar ? (0,10,0,0) : (-40,0,0,0)))
@@ -143,13 +143,13 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         if !isnothing(analytical_doa)
             # Sample the true DoA if provided
             if sample_true_doa
-                ops, ti, tf, dt, type = integration_params
+                f, ti, tf, dt, type = integration_params
                 tmp_points = [[xi, yi] for xi in xrange[1]:sample_width:xrange[2], yi in yrange[1]:sample_width:yrange[2]]
                 for x0 in tmp_points
-                    data, _, _ = integrate_model(ops, x0, ti, tf, dt, type, 2)
+                    data, _, _ = integrate_model(f, x0, ti, tf, dt, type, 2)
                     # Plot the sample if it is within the true DoA
                     if norm(data[:,end], 2) <= rr
-                        scatter!(ax2, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.7, markersize=10)
+                        scatter!(ax2, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.7, markersize=mz)
                     end
                 end
                 bd = PolyElement(color=(:green3,0.7), strokecolor=:transparent, strokewidth=1)
@@ -192,9 +192,9 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         if with_streamplot
             f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
                 (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
-                (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+                (dims == "QC") ? Point2f( (ops.A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
             )
-            streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(64,64,64))
+            streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
         end
 
         # Plot the training data
@@ -205,28 +205,38 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=20, 
                             points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
 
+        elements = Any[l1, l2]
+        labels = [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}"]
+        if with_training_data
+            push!(elements, elem_3)
+            push!(labels, L"training data$$")
+        end
         if isnothing(analytical_doa)
             if with_colorbar
-                Legend(fig2[2,:], [l1, l2, elem_3], [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$"],
+                Legend(fig2[2,:], elements, labels,
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
             else
+                push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
                 pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
-                Legend(fig2[2,:], [l1, l2, elem_3, pol], [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$", L"\dot{V}\leq 0"],
+                push!(elements, pol)
+                Legend(fig2[2,:], elements, labels,
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
             end
         else
+            push!(labels, L"true DoA$$")
+            push!(elements, bd)
             if with_colorbar
-                Legend(fig2[2,:], [l1, l2, elem_3, bd], 
-                        [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$", L"true DoA$$"],
+                Legend(fig2[2,:], elements, labels,
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=2, 
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
             else
+                push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
                 pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
-                Legend(fig2[2,:], [l1, l2, elem_3, bd, pol], 
-                        [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}", L"training data$$", L"true DoA$$", L"\dot{V}\leq 0"],
-                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=3, 
+                push!(elements, pol)
+                Legend(fig2[2,:], elements, labels,
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_training_data ? 3 : 2), 
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
             end
         end
@@ -1100,8 +1110,10 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     mesh!(ax2, Sphere(Point3f(0,0,0), foo), color=:green, alpha=0.5, transparency=true)
 
     # Plot the training data
-    scatter!(ax2, training_data[1,:], training_data[2,:], 
-            training_data[3,:], color=:orange, alpha=0.6, markersize=7)
+    if !isempty(training_data)
+        scatter!(ax2, training_data[1,:], training_data[2,:], 
+                training_data[3,:], color=:orange, alpha=0.6, markersize=7)
+    end
 
     ####################
     # 2D cross-sections 
@@ -1119,30 +1131,24 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
         data, _, _ = integrate_model(ops, [x0, y0, 0.0], ti, tf, dt, type, dim)
         ϵf = norm(data[:,end], 2)
         if ϵf <= δ
-            # scatter!(ax11, data[1,1], data[2,1], color=:green, label="", strokewidth=0) 
             scatter!(ax11, x0, y0, color=:green, label="", strokewidth=0) 
         else
-            # scatter!(ax11, data[1,1], data[2,1], color=:red, label="", strokewidth=0) 
             scatter!(ax11, x0, y0, color=:red, label="", strokewidth=0)
         end
 
         data, _, _ = integrate_model(ops, [x0, 0.0, z0], ti, tf, dt, type, dim)
         ϵf = norm(data[:,end], 2)
         if ϵf <= δ
-            # scatter!(ax12, data[1,1], data[3,1], color=:green, label="", strokewidth=0) 
             scatter!(ax12, x0, z0, color=:green, label="", strokewidth=0) 
         else
-            # scatter!(ax12, data[1,1], data[3,1], color=:red, label="", strokewidth=0)
             scatter!(ax12, x0, z0, color=:red, label="", strokewidth=0)
         end
 
         data, _, _ = integrate_model(ops, [0.0, y0, z0], ti, tf, dt, type, dim)
         ϵf = norm(data[:,end], 2)
         if ϵf <= δ
-            # scatter!(ax13, data[2,1], data[3,1], color=:green, label="", strokewidth=0) 
             scatter!(ax13, y0, z0, color=:green, label="", strokewidth=0) 
         else
-            # scatter!(ax13, data[2,1], data[3,1], color=:red, label="", strokewidth=0)
             scatter!(ax13, y0, z0, color=:red, label="", strokewidth=0)
         end
     end
@@ -1155,33 +1161,21 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     end
 
     # Plot the ellipses
-    # rxy(u) = 1 ./ sqrt.(cos.(u).^2/a^2 + sin.(u).^2/b^2)
     u = range(0, 2π, length=100)
-    # xs = rxy.(u) .* cos.(u)
-    # ys = rxy.(u) .* sin.(u)
     xs = a * cos.(u)
     ys = b * sin.(u)
     pts = V * [xs'; ys'; zeros(length(u))']
-    # lines!(ax11, xs, ys, color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
     lines!(ax11, pts[1,:], pts[2,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
 
-    # rxz(v) = 1 ./ sqrt.(sin.(v).^2/a^2 + cos.(v).^2/c^2)
     v = range(0, 2π, length=100)
-    # xs = rxz.(v) .* sin.(v)
-    # zs = rxz.(v) .* cos.(v)
     xs = a * sin.(v)
     zs = c * cos.(v)
     pts = V * [xs'; zeros(length(v))'; zs']
-    # lines!(ax12, xs, zs, color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
     lines!(ax12, pts[1,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
 
-    # ryz(v) = 1 ./ sqrt.(sin.(v).^2/b^2 + cos.(v).^2/c^2)
-    # ys = ryz.(v) .* sin.(v)
-    # zs = ryz.(v) .* cos.(v)
     ys = b * sin.(v)
     zs = c * cos.(v)
     pts = V * [zeros(length(v))'; ys'; zs']
-    # lines!(ax13, ys, zs, color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
     lines!(ax13, pts[2,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
 
     # Legend 
@@ -1195,13 +1189,22 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     elem2 = PolyElement(color=:green, strokecolor=:transparent)
     elem3 = PolyElement(color=:red, strokecolor=:transparent)
     elem4 = MarkerElement(color=:orange, markersize=25, marker=:circle, strokewidth=0)
-    group_3d = [elem1, elem2, elem3, elem4]
-    labels_3d = [
-        L"\partial\mathcal{S}_{c_*}", 
-        L"\partial\mathcal{B}_{\rho_*}",
-        L"$\dot{V}>0$",
-        L"Training Data$$",
-   ]
+    if !isempty(training_data)
+        group_3d = [elem1, elem2, elem3, elem4]
+        labels_3d = [
+            L"\partial\mathcal{S}_{c_*}", 
+            L"\partial\mathcal{B}_{\rho_*}",
+            L"\frac{d\tilde{V}}{dt}>0",
+            L"Training Data$$",
+        ]
+    else
+        group_3d = [elem1, elem2, elem3]
+        labels_3d = [
+            L"\partial\mathcal{S}_{c_*}", 
+            L"\partial\mathcal{B}_{\rho_*}",
+            L"\frac{d\tilde{V}}{dt}>0",
+        ]
+    end
 
     elem5 = MarkerElement(color=:green, markersize=25, marker=:circle, strokewidth=0)
     elem6 = MarkerElement(color=:red, markersize=25, marker=:circle, strokewidth=0)
@@ -1218,7 +1221,8 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
         [group_3d, group_2d], [labels_3d, labels_2d], 
         ["3D", "2D Planes"],
         rowgap=10, labelsize=35, groupgap=60, titlesize=28, 
-        labelhalign=:left, patchsize=(40,40)
+        labelhalign=:left, patchsize=(40,40), 
+        padding=(10.0f0, 10.0f0, 10.0f0, 10.0f0)
     )
 
     return fig
