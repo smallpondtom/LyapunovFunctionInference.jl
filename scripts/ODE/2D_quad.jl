@@ -59,6 +59,7 @@ datasetting = DataSetting(
     model_type="Q",          # model type
     keep_unstable=true,
     filter_tol=5,
+    approx_derivative=false,
 )
 
 # Import or generate data depending on the constants
@@ -67,7 +68,7 @@ if IMPORTDATA
     global Xdot = readdlm("./scripts/ODE/data/2D_quad/Xdot.csv", ',')
 else
     if FIXED_IC
-        datasetting.ICs, datasetting.num_ic = radial_ic(4.5, datasetting.num_ic)
+        datasetting.ICs, datasetting.num_ic = radial_ic(5.0, datasetting.num_ic)
     end
     global X, Xdot = generate_data(datasetting, ops)  # Generate the data
 end
@@ -84,7 +85,7 @@ end
 # Compute the Lyapunov Function using the intrusive LyapInf
 lyapinf_options = LFI.LyapInf_options(
     extra_iter=3,
-    optimizer="Ipopt",
+    optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
@@ -135,12 +136,12 @@ fig12 = plot_doa_results(
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="2D Quadratic",
     with_samples=false, with_training_data=false, 
     with_streamplot=true, training_data=X,
-    integration_params=(
-        [ops.A, ops.F], datasetting.ti, datasetting.tf, 
-        datasetting.dt, datasetting.model_type,
-    ),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, 
-    analytical_doa=1, mz=8
+    # integration_params=(
+    #     [ops.A, ops.F], datasetting.ti, datasetting.tf, 
+    #     datasetting.dt, datasetting.model_type,
+    # ),
+    # sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, 
+    # analytical_doa=1, mz=8
 )
 display(fig12)
 
@@ -150,7 +151,7 @@ display(fig12)
 #########################
 lyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
-    optimizer="ipopt",
+    optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
@@ -163,7 +164,7 @@ P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ## Compute the level surfaces
 ##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
-ρskp, _ = LFI.skp_levelsurface(P2, ops.A, H=ops.H, dims=(1,2))
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, A2=ops.A2, dims=(1,2))
 
 
 ##############################
@@ -171,7 +172,7 @@ P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ##############################
 cstar2, call, x_sample = nothing, nothing, nothing
 V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x)
+Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A2u * (x ⊘ x)
 if SAMPLE
     cstar2, call, x_sample = LFI.sample_maxlevelsurface(
         V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true,
@@ -197,11 +198,11 @@ if SAMPLE
 end
 fig14 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-5,5), (-5,5);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="NILyapInf",
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="2D Quadratic",
     with_samples=false, with_training_data=false, training_data=X,
     with_Vdot_area=true, with_streamplot=true, 
     integration_params=(
-        [ops.A, ops.F], datasetting.ti, datasetting.tf, 
+        [ops.A, ops.A2u], datasetting.ti, datasetting.tf, 
         datasetting.dt, datasetting.model_type,
     ),
     sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, 
@@ -266,10 +267,10 @@ end
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/2D_quad/intrusive.png", fig12)
+    # save("scripts/ODE/plot/2D_quad/intrusive.png", fig12)
     save("scripts/ODE/plot/2D_quad/nonintrusive.png", fig14)
-    save("scripts/ODE/plot/2D_quad/comparison.png", fig15)
-    save("scripts/ODE/plot/2D_quad/verify.pdf", fig16)
-    save("scripts/ODE/plot/2D_quad/intrusive_and_nonintrusive.png", fig17)
-    save("scripts/ODE/plot/2D_quad/RoA_unadjusted.png", fig18)
+    # save("scripts/ODE/plot/2D_quad/comparison.png", fig15)
+    # save("scripts/ODE/plot/2D_quad/verify.pdf", fig16)
+    # save("scripts/ODE/plot/2D_quad/intrusive_and_nonintrusive.png", fig17)
+    # save("scripts/ODE/plot/2D_quad/RoA_unadjusted.png", fig18)
 end

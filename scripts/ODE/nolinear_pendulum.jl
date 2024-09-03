@@ -48,7 +48,7 @@ SAVEFIG = false
 f = NonlinearPendulum()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=10,              # number of initial conditions
+    num_ic=20,              # number of initial conditions
     ti=0.0, tf=20.0,        # initial and final time
     dt=0.001,               # time step
     DS=100,                 # down-sampling
@@ -65,6 +65,10 @@ if IMPORTDATA
 else
     if FIXED_IC
         datasetting.ICs, datasetting.num_ic = square_ic(4.0, datasetting.num_ic)
+        # d1, n1 = square_ic(4.0, datasetting.num_ic)
+        # d2, n2 = square_ic(3.5, datasetting.num_ic)
+        # datasetting.ICs = vcat(d1, d2)
+        # datasetting.num_ic = n1 + n2
     end
     global X, Xdot = generate_data(datasetting, f)  # Generate the data
 end
@@ -88,7 +92,7 @@ lyapinf_options = LFI.NILyapInf_options(
     HSL_lib_path=HSL_jll.libhsl_path,
     opt_max_iter=10,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=1.0I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.2I(2))
 
 
 ##############################
@@ -122,7 +126,7 @@ fig12 = plot_doa_results(
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Nonlinear Pendulum",
     with_samples=false, dims="N", training_data=X, with_training_data=false,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, analytical_doa=1
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, analytical_doa=1
 )
 display(fig11)
 display(fig12)
@@ -144,5 +148,5 @@ display(fig13)
 ####################
 if SAVEFIG
     save("scripts/ODE/plot/nonlinear_pendulum/nonintrusive.png", fig12)
-    save("scripts/ODE/plot/nonlinear_pendulum/verify.png", fig13)
+    # save("scripts/ODE/plot/nonlinear_pendulum/verify.png", fig13)
 end

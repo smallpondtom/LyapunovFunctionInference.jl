@@ -38,8 +38,8 @@ include("helper_functions/generate_ic.jl")
 ##########
 SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = false  # To reproduce the results in paper, set this to true
-SAVEDATA = true    # To reproduce the results in paper, set this to false
+IMPORTDATA = true  # To reproduce the results in paper, set this to true
+SAVEDATA = false    # To reproduce the results in paper, set this to false
 FIXED_IC = false
 
 
@@ -100,7 +100,7 @@ lyapinf_options = LFI.NILyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.065I(2))
 
 
 ##############################
@@ -155,8 +155,8 @@ display(fig13)
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/trig_exp2/data.png", fig0)
+    # save("scripts/ODE/plot/trig_exp2/data.png", fig0)
     save("scripts/ODE/plot/trig_exp2/nonintrusive.png", fig12)
-    save("scripts/ODE/plot/trig_exp2/verify.png", fig13)
+    # save("scripts/ODE/plot/trig_exp2/verify.png", fig13)
 end
 

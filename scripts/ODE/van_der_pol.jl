@@ -93,6 +93,7 @@ datasetting = DataSetting(
     model_type="C",         # model type
     keep_unstable=true,
     filter_tol=3,
+    approx_derivative=false,
 )
 
 # Import or generate data depending on the constants
@@ -127,7 +128,7 @@ lyapinf_options = LFI.LyapInf_options(
     is_quad=false,
     is_cubic=true,
 )
-P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Qi=1e-3I(2))
+P1, Q, cost, ∇cost = LFI.lyapinf(ops, X, lyapinf_options; Qi=0.001I(2))
 
 
 ##############################
@@ -189,14 +190,14 @@ lyapinf_options = LFI.NILyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.001I(2))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=2.0I(2))
 
 
 ##############################
 ## Compute the level surfaces
 ##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
-ρskp, _ = LFI.skp_levelsurface(P2, ops.A, G=ops.G, dims=(1,3))
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, A3=ops.A3, dims=(1,3))
 
 
 ##############################
@@ -204,7 +205,7 @@ P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.001I(2))
 ##############################
 cstar2, call, x_sample = nothing, nothing, nothing
 V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.E * ⊘(x,x,x)
+Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A3u * ⊘(x,x,x)
 if SAMPLE
     cstar2, call, x_sample = LFI.sample_maxlevelsurface(
         V2, Vdot2, 1e5, 2, (-3.0,3.0); method="memory", history=true
@@ -231,8 +232,8 @@ if SAMPLE
 end
 fig24 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-3.5,3.5), (-3.5,3.5);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="NI-LyapInf", dims="C",
-    with_samples=false, with_training_data=true, training_data=X,
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title="Van der Pol", dims="C",
+    with_samples=false, with_training_data=false, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
     with_Vdot_area=true, with_streamplot=true, with_colorbar=false 
@@ -294,10 +295,10 @@ convergence_animation(ops, c_all, indices, x_sample, P1, Vdot1, (-3,3), (-3,3);
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
+    # save("scripts/ODE/plot/van_der_pol/intrusive.png", fig22)
     save("scripts/ODE/plot/van_der_pol/nonintrusive.png", fig24)
-    save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
-    save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
-    save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
-    save("scripts/ODE/plot/van_der_pol/RoA_unadjusted.png", fig28)
+    # save("scripts/ODE/plot/van_der_pol/comparison.png", fig25)
+    # save("scripts/ODE/plot/van_der_pol/verify.pdf", fig26)
+    # save("scripts/ODE/plot/van_der_pol/intrusive_and_nonintrusive.png", fig27)
+    # save("scripts/ODE/plot/van_der_pol/RoA_unadjusted.png", fig28)
 end

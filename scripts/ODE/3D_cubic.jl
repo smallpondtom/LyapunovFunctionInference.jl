@@ -153,14 +153,14 @@ lyapinf_options = LFI.NILyapInf_options(
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.1I(3))
+P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=1.0I(3))
 
 
 ##############################
 ## Compute the level surfaces
 ##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
-ρskp, _ = LFI.skp_levelsurface(P2, ops.A, H=ops.H, G=ops.G, dims=(1,2,3))
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, A2=ops.A2, A3=ops.A3, dims=(1,2,3))
 
 
 ##############################
@@ -168,7 +168,7 @@ P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.1I(3))
 ##############################
 cstar2, call, x_sample = nothing, nothing, nothing
 V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.F * (x ⊘ x) + 2*x' * P2 * ops.E * ⊘(x,x,x)
+Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A2u * (x ⊘ x) + 2*x' * P2 * ops.A3u * ⊘(x,x,x)
 if SAMPLE
     cstar2, call, x_sample = LFI.sample_maxlevelsurface(
         V2, Vdot2, 1e5, 3, (-3.0,3.0); method="memory", history=true
@@ -189,12 +189,12 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar2)
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
 if SAMPLE
-    fig33 = plot_cstar_convergence(c_all)
+    fig33 = plot_cstar_convergence(call)
     display(GLMakie.Screen(), fig33)
 end
 fig34 = plot_doa_results_3D(
-    ops, c_star2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
-    meshsize=3.0e-2, ax2title="Non-Intrusive LyapInf: DoA", dims="QC",
+    ops, cstar2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
+    meshsize=5.0e-2, ax2title="3D Cubic", dims="QC",
     with_streamplot=false, with_samples=false, animate=false,
     with_training_data=true, training_data=X
 )
@@ -235,9 +235,9 @@ display(GLMakie.Screen(), fig36)
 ## Plot for paper
 ##################
 fig37 = plot_combine_3d(
-    cstar1, ρstar1, P1, Vdot1, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
-    ([ops.A, ops.F, ops.E], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    12000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
+    cstar2, ρstar2, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
+    ([ops.A, ops.A2u, ops.A3u], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
+    15000; meshsize=2.5e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
     views=[0.0, 0.8pi, 0.05pi], # training_data=X, 
 )
 
