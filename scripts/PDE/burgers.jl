@@ -6,11 +6,8 @@ LyapInf examples for the Burgers' equation
 ## Packages
 #############
 using CairoMakie
-using Distributions: Uniform
 using Kronecker
 using LinearAlgebra
-using Random: randn
-import Parameters: @with_kw
 import HSL_jll
 
 ###############
@@ -163,7 +160,7 @@ lyapinf_options = LFI.LyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1e-2,
+    α=1.0e-3,
     # opt_max_iter=10,
     # δJ=1e-3,
     # β=1e-8
@@ -198,28 +195,11 @@ for r in 1:rmax
     push!(ρstar1_r, ρstar1)
 end
 
-# Print the results
-# println("Optimal max level surface: ", cstar1)
-# println("SKP stability radius: ", ρskp)
-# println("Non-optimized stability radius from LyapInf: ", ρmin)
-# println("Optimal max stability radius from LyapInf: ", ρstar1)
 
-
-##########################################
-## Plot the stability radii for POD model
-##########################################
+######################################################
+## Plot the stability radii for POD model and LyapInf
+######################################################
 fig1 = plot_stability_radii(ρskp_r, ρstar1_r, rmin:rmax, ace_light) 
-
-
-###############################
-## Verify the stability radius
-###############################
-fig2 = verify_stability_radius(
-    ρstar1_r[end], [op_int.A, op_int.F], Vrmax, burgers.tspan, burgers.xspan,
-    Dict(:τ=>1:0.1:5, :α=>0.1:0.1:2.0, :N=>1:10, :σ=>1:15), 
-    klgrf, burgers.integrate_model, ace_light;
-    max_iter=1000, radius_factor=nothing, 
-)
 
 
 #####################################
@@ -238,7 +218,7 @@ nilyapinf_options = LFI.NILyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1e-2,
+    α=1.0e-3,
     # opt_max_iter=500,
     # δJ=1e-5,
 )
@@ -253,17 +233,39 @@ eigen(foo).values
 ## Compute the stability radii
 ###############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
-ρskp, _ = LFI.skp_levelsurface(1.0I(rmax), op_int.A, H=op_int.H, dims=(1,2))  # SKP level surface
+ρskp_r = Float64[]
+for r in 1:rmax
+    ρskp, _ = LFI.skp_levelsurface(P2[1:r, 1:r], op_int.A[1:r, 1:r], H=LnL.extractH(op_int.H, r), dims=(1,2))  # SKP level surface
+    push!(ρskp_r, ρskp)
+end
 
 
 #####################################
 ## Compute optimal max level surface
 #####################################
-cstar2 = LFI.opt_maxlevelsurface(op_int, P2, (1,2); verbose=true)
+cstar2_r, ρstar2_r = Float64[], Float64[]
+for r in 1:rmax
+    tmp = LnL.Operators(A=op_int.A[1:r, 1:r], H=LnL.extractH(op_int.H, r))
+    cstar2 = LFI.opt_maxlevelsurface(tmp, P2[1:r, 1:r], (1,2); verbose=false)
+    ρstar2 = sqrt(cstar2) * ρmin  # optimized level surface
+    push!(cstar2_r, cstar2)
+    push!(ρstar2_r, ρstar2)
+end
 
-# Print the results
-ρstar2 = sqrt(cstar2) * ρmin  # optimized level surface
-println("Optimal max level surface: ", cstar2)
-println("SKP stability radius: ", ρskp)
-println("Non-optimized stability radius from LyapInf: ", ρmin)
-println("Optimal max stability radius from LyapInf: ", ρstar2)
+
+########################################################
+## Plot the stability radii for POD model and NILyapInf
+########################################################
+fig1 = plot_stability_radii(ρskp_r, ρstar2_r, rmin:rmax, ace_light) 
+
+
+###############################
+## Verify the stability radius
+###############################
+fig2 = verify_stability_radius(
+    ρstar1_r[end], [op_int.A, op_int.F], Vrmax, burgers.tspan, burgers.xspan,
+    Dict(:τ=>1:0.1:5, :α=>0.1:0.1:2.0, :N=>1:10, :σ=>1:15), 
+    klgrf, burgers.integrate_model, ace_light;
+    max_iter=1000, radius_factor=nothing, 
+)
+

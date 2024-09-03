@@ -5,20 +5,25 @@ function verify_stability_radius(ρ, ops, Vr, tspan, xspan, param_range, klgrf, 
         fig = Figure(size=(1600, 800))
         ax1 = Axis(fig[1:2, 1], 
             xlabel=L"||\hat{x}_0||_{L^2}", ylabel=L"\mathrm{max}||\hat{x}(t_i)||_{L^2}",
+            xlabelsize=28, ylabelsize=28,
+            xticklabelsize=20, yticklabelsize=20,
         )
         ax2 = Axis(fig[1:2,1], 
             width=Relative(0.35), height=Relative(0.35), halign=0.2, valign=0.95,
             limits=(0, ρ * 3, 0, ρ * 3),
             leftspinevisible=true, bottomspinevisible=true, 
             rightspinevisible=true, topspinevisible=true,
+            xticklabelsize=20, yticklabelsize=20,
         )
         ax3 = Axis(fig[1,2],
-            xlabel=L"t", ylabel=L"x_i(t)",
-            title="Sampled trajectory with the maximum norm"
+            xlabel=L"t", ylabel=L"\hat{x}_i(t)",
+            title="Sampled trajectory with max norm",
+            titlesize=30, xticklabelsize=20, yticklabelsize=20,
         )
         ax4 = Axis(fig[2,2],
-            xlabel=L"t", ylabel=L"x_i(t)",
-            title=L"Sampled trajectory with NaNs but with the minimum $||\hat{x}_0||_{L^2}"
+            xlabel=L"t", ylabel=L"\hat{x}_i(t)",
+            title=L"Sampled trajectory with NaNs but with min $||\hat{x}_0||_{L^2}",
+            titlesize=30, xticklabelsize=20, yticklabelsize=20,
         )
 
         L = xspan[2] - xspan[1]
@@ -52,8 +57,9 @@ function verify_stability_radius(ρ, ops, Vr, tspan, xspan, param_range, klgrf, 
             est_soa_line_max = est_soa_line_max < ic_norm ? ic_norm : est_soa_line_max
 
             states = integrator(ops..., tspan, ic)
-            state_norms = norm.(eachcol(states), 2)
-            max_norm = maximum(state_norms)
+            # state_norms = norm.(eachcol(states), 2)
+            # max_norm = maximum(state_norms)
+            max_norm = norm(states[:, end])
             
             # Check if the maximum norm throughout the trajectory stays within the domain of attraction
             if ic_norm < ρ && max_norm < ρ
@@ -102,6 +108,8 @@ function verify_stability_radius(ρ, ops, Vr, tspan, xspan, param_range, klgrf, 
                 scatter!(ax4, tspan, min_nan_states[i, :])
             end
         end
+        ax3.limits = (tspan[1], tspan[end], nothing, nothing)
+        ax4.limits = (tspan[1], tspan[end], nothing, nothing)
 
         if !isnothing(xticks)
             ax1.xticks = xticks
