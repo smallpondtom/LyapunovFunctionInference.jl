@@ -2,9 +2,9 @@
 A function to sample from a special kind of Gaussian random field.
 """
 
-@with_kw mutable struct KLGRF
-    τ::Float64
-    α::Float64
+mutable struct GRF
+    τ::Real
+    α::Real
     BC::String
 end
 
@@ -12,12 +12,12 @@ end
 """
 Generate a Karhunen-Loève Gaussian random field.
 """
-function KLGRF(τ::Float64=1.0, α::Float64=1.0, BC::String="periodic")
+function KLGRF(; τ::Real=1.0, α::Real=1.0, BC::String="P")
     # 'P': Periodic
     # 'HD': Homogeneous Dirichlet
     # 'HN': Homogeneous Neumann
     @assert BC in ["P", "HD", "HN"] "Boundary condition must be one of 'P', 'HD', or 'HN'."
-    return KLGRF(τ, α, BC)
+    return GRF(τ, α, BC)
 end
 
 
@@ -51,7 +51,7 @@ function gen_eigenvectors(x::Array{<:Real}, L::Real, BC::String)
 end
 
 
-function (grf::KLGRF)(x::Array{<:Real}, N::Int, L::Real, σ2::Real=1.0)::Array{Float64}
+function (grf::GRF)(x::Array{<:Real}, N::Int, L::Real, σ2::Real=1.0)::Array{Float64}
     σ = sqrt(σ2)
     if grf.BC == "P"
         λi = gen_eigenvalues(grf.τ, grf.α, L, grf.BC)
