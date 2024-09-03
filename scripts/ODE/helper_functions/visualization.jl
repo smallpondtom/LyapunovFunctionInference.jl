@@ -75,9 +75,9 @@ function convergence_animation(ops, c_all, indices, x_sample, P, Vdot, xrange, y
     l2 = lines!(ax2, circle, label="", color=:red, linestyle=:dash, linewidth=5)
 
     # Vector field of state trajectories
-    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
-        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
-        (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.A2u*(x ⊘ x)) ) : ( 
+        (dims == "C") ? Point2f( (ops.A*x + ops.A3u*⊘(x,x,x)) ) : (
+        (dims == "QC") ? Point2f( (A*x + ops.A2u*(x ⊘ x) + ops.A3u*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
     Legend(fig[2,:], [l1, l2], [L"\mathcal{S}_{c_*}", L"\mathcal{B}_{\rho_*}"],
@@ -190,9 +190,9 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
 
         # Vector field of state trajectories
         if with_streamplot
-            f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
-                (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
-                (dims == "QC") ? Point2f( (ops.A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+            f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.A2u*(x ⊘ x)) ) : ( 
+                (dims == "C") ? Point2f( (ops.A*x + ops.A3u*⊘(x,x,x)) ) : (
+                (dims == "QC") ? Point2f( (ops.A*x + ops.A2u*(x ⊘ x) + ops.A3u*⊘(x,x,x)) ) : Point2f(ops(x)))
             )
             streamplot!(ax2, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
         end
@@ -206,7 +206,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                             points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
 
         elements = Any[l1, l2]
-        labels = [L"\partial\mathcal{S}_{c_*}", L"\partial\mathcal{B}_{\rho_*}"]
+        labels = [L"\partial\mathcal{V}(c_*)", L"\partial\mathcal{B}_{\rho_*}"]
         if with_training_data
             push!(elements, elem_3)
             push!(labels, L"training data$$")
@@ -297,9 +297,9 @@ function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xran
     lines!(ax1, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=6)
 
     # Vector field of state trajectories
-    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.F*(x ⊘ x)) ) : ( 
-        (dims == "C") ? Point2f( (ops.A*x + ops.E*⊘(x,x,x)) ) : (
-        (dims == "QC") ? Point2f( (A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) ) : Point2f(ops(x)))
+    f(x) = dims == "Q" ? Point2f( (ops.A*x + ops.A2u*(x ⊘ x)) ) : ( 
+        (dims == "C") ? Point2f( (ops.A*x + ops.A3u*⊘(x,x,x)) ) : (
+        (dims == "QC") ? Point2f( (A*x + ops.A2u*(x ⊘ x) + ops.A3u*⊘(x,x,x)) ) : Point2f(ops(x)))
     )
     streamplot!(ax1, f, xi..xf, yi..yf, arrow_size=10, colormap=:gray1)
 
@@ -439,9 +439,9 @@ function plot_doa_results_3D(ops, c_star, x_sample, P, Vdot, xrange, yrange, zra
 
     # Vector field of state trajectories
     if with_streamplot
-        f(x) = dims == "Q" ? Point3f( (ops.A*x + ops.E*(x ⊘ x)) ) : (
-            (dims == "C") ? Point3f( (ops.A*x + ops.E*⊘(x,x,x)) ) : 
-            Point3f( (ops.A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) )
+        f(x) = dims == "Q" ? Point3f( (ops.A*x + ops.A3u*(x ⊘ x)) ) : (
+            (dims == "C") ? Point3f( (ops.A*x + ops.A3u*⊘(x,x,x)) ) : 
+            Point3f( (ops.A*x + ops.A2u*(x ⊘ x) + ops.A3u*⊘(x,x,x)) )
         )
         streamplot!(
             ax2, f, xi..xf, yi..yf, zi..zf, arrow_size=0.08, colormap=:gray1,
@@ -565,9 +565,9 @@ function plot_both_doa_results_3D(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, x
 
     # Vector field of state trajectories
     if with_streamplot
-        f(x) = dims == "Q" ? Point3f( (ops.A*x + ops.E*(x ⊘ x)) ) : (
-            (dims == "C") ? Point3f( (ops.A*x + ops.E*⊘(x,x,x)) ) : 
-            Point3f( (ops.A*x + ops.F*(x ⊘ x) + ops.E*⊘(x,x,x)) )
+        f(x) = dims == "Q" ? Point3f( (ops.A*x + ops.A3u*(x ⊘ x)) ) : (
+            (dims == "C") ? Point3f( (ops.A*x + ops.A3u*⊘(x,x,x)) ) : 
+            Point3f( (ops.A*x + ops.A2u*(x ⊘ x) + ops.A3u*⊘(x,x,x)) )
         )
         streamplot!(
             ax1, f, xi..xf, yi..yf, zi..zf, arrow_size=0.08, colormap=:gray1,
@@ -1161,22 +1161,38 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     end
 
     # Plot the ellipses
+    # u = range(0, 2π, length=100)
+    # xs = a * cos.(u)
+    # ys = b * sin.(u)
+    # pts = V * [xs'; ys'; zeros(length(u))']
+    # lines!(ax11, pts[1,:], pts[2,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
     u = range(0, 2π, length=100)
-    xs = a * cos.(u)
-    ys = b * sin.(u)
-    pts = V * [xs'; ys'; zeros(length(u))']
-    lines!(ax11, pts[1,:], pts[2,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    rho = (θ) -> sqrt.(c_star ./ (P[1,1]*cos.(θ).^2 + 2*P[1,2]*cos.(θ).*sin.(θ) + P[2,2]*sin.(θ).^2))
+    xs = (θ) -> rho(θ) .* cos.(θ)
+    ys = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax11, xs(u), ys(u), color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
 
-    v = range(0, 2π, length=100)
-    xs = a * sin.(v)
-    zs = c * cos.(v)
-    pts = V * [xs'; zeros(length(v))'; zs']
-    lines!(ax12, pts[1,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    # v = range(0, 2π, length=100)
+    # xs = a * sin.(v)
+    # zs = c * cos.(v)
+    # pts = V * [xs'; zeros(length(v))'; zs']
+    # lines!(ax12, pts[1,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[1,1]*cos.(θ).^2 + 2*P[1,3]*cos.(θ).*sin.(θ) + P[3,3]*sin.(θ).^2))
+    xs = (θ) -> rho(θ) .* cos.(θ)
+    zs = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax12, xs(u), zs(u), color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
 
-    ys = b * sin.(v)
-    zs = c * cos.(v)
-    pts = V * [zeros(length(v))'; ys'; zs']
-    lines!(ax13, pts[2,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    # ys = b * sin.(v)
+    # zs = c * cos.(v)
+    # pts = V * [zeros(length(v))'; ys'; zs']
+    # lines!(ax13, pts[2,:], pts[3,:], color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[2,2]*cos.(θ).^2 + 2*P[2,3]*cos.(θ).*sin.(θ) + P[3,3]*sin.(θ).^2))
+    ys = (θ) -> rho(θ) .* cos.(θ)
+    zs = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax13, ys(u), zs(u), color=:deepskyblue, linestyle=:dash, linewidth=6, label="")
+
 
     # Legend 
     elem1 = LineElement(
@@ -1192,7 +1208,7 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     if !isempty(training_data)
         group_3d = [elem1, elem2, elem3, elem4]
         labels_3d = [
-            L"\partial\mathcal{S}_{c_*}", 
+            L"\partial\mathcal{V}(c_*)", 
             L"\partial\mathcal{B}_{\rho_*}",
             L"\frac{d\tilde{V}}{dt}>0",
             L"Training Data$$",
@@ -1200,7 +1216,7 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     else
         group_3d = [elem1, elem2, elem3]
         labels_3d = [
-            L"\partial\mathcal{S}_{c_*}", 
+            L"\partial\mathcal{V}(c_*)", 
             L"\partial\mathcal{B}_{\rho_*}",
             L"\frac{d\tilde{V}}{dt}>0",
         ]
@@ -1212,10 +1228,10 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     elem8 = LineElement(color=:black, linestyle=:solid, linewidth=8)
     group_2d = [elem5, elem6, elem7, elem8]
     labels_2d = [
-        L"$\textbf{x} \in \mathcal{D}_0$", 
-        L"$\textbf{x}~\notin~\mathcal{D}_0$", 
-        L"\partial\mathcal{S}_{c_*}", 
-        L"$\partial\mathcal{B}_{\rho_*}$$"
+        L"\textbf{x} \in \mathcal{D}_0", 
+        L"\textbf{x}~\notin~\mathcal{D}_0", 
+        L"\partial\mathcal{V}(c_*)", 
+        L"\partial\mathcal{B}_{\rho_*}"
     ]
     Legend(fig[1:4,5:6], 
         [group_3d, group_2d], [labels_3d, labels_2d], 

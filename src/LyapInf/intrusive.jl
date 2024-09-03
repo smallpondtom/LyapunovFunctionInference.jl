@@ -73,8 +73,9 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
         options::LyapInf_options; Pi=nothing) where {T<:Real}
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
-    X2 = options.is_quad ? squareMatStates(X) : 0.0
-    X3 = cubeMatStates(X)
+    X2 = unique_kron_snapshot_matrix(X, 2)
+    X3 = options.is_quad ? unique_kron_snapshot_matrix(X, 3) : 0.0
+    X4 = unique_kron_snapshot_matrix(X, 4)
 
     # Unpack operators
     A = op.A 
@@ -127,13 +128,13 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     -invec(inv((A ⊗ 1.0I(n)) + (1.0I(n) ⊗ A)) * vec(R), n, n)
         # )
 
-        # Custom/calligraphic P matrix (for the Frobenius norm)
-        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
-        p = vec(P)
-        for j = 1:n
-            PP[j,n^2*(j-1)+1:n^2*j] .= p
-        end
-        PP = G2E(PP)  # convert to non-redundant
+        # # Custom/calligraphic P matrix (for the Frobenius norm)
+        # PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        # p = vec(P)
+        # for j = 1:n
+        #     PP[j,n^2*(j-1)+1:n^2*j] .= p
+        # end
+        # PP = G2E(PP)  # convert to non-redundant
 
         @variable(model, Z[1:n, 1:K])
         if options.is_quad && options.is_cubic

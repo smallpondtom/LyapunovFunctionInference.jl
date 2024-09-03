@@ -10,11 +10,12 @@
     ICs::Union{Nothing, Array{<:Array{<:Real}}}=nothing
     filter_tol::Real=1e6
     keep_unstable::Bool=false
+    approx_derivative::Bool=false
 end
 
 # Integrate the model
 function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Function}, x0::Array{<:Real}, 
-                        ti::Real, tf::Real, dt::Real, type::String, dim::Int)
+                        ti::Real, tf::Real, dt::Real, type::String, dim::Int; approx_derivative::Bool=false)
     if type == "Q"
         prob = ODEProblem(lin_quad_model!, x0, (ti, tf), ops)
     elseif type == "C"
@@ -27,17 +28,34 @@ function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Funct
         error("Invalid type")
     end
 
-    if dim == 2
-        sol = solve(prob, RK4(); dt=dt, adaptive=false)
-        data = sol[1:2,:]
-        ddata = sol(ti:dt:tf, Val{1})[1:2,:]
-    elseif dim == 3
-        sol = solve(prob, RK4(); dt=dt, adaptive=false)
-        data = sol[1:3,:]
-        ddata = sol(ti:dt:tf, Val{1})[1:3,:]
+    sol = solve(prob, RK4(); dt=dt, adaptive=false)
+    data = sol[1:dim,:]
+
+    if approx_derivative
+        ddata = data[:,2:end] - data[:,1:end-1]
+        data = data[:,1:end-1]
     else
-        error("Invalid dimension")
+        ddata = sol(ti:dt:tf, Val{1})[1:dim,:]
     end
+
+    # if dim == 2
+    #     sol = solve(prob, RK4(); dt=dt, adaptive=false)
+    #     data = sol[1:2,:]
+
+    #     if approx_derivative
+    #         ddata = data[:,2:end] - data[:,1:end-1]
+    #         data = data[:,1:end-1]
+    #     else
+    #         ddata = sol(ti:dt:tf, Val{1})[1:2,:]
+    #     end
+    # elseif dim == 3
+    #     sol = solve(prob, RK4(); dt=dt, adaptive=false)
+    #     data = sol[1:3,:]
+    #     ddata = sol(ti:dt:tf, Val{1})[1:3,:]
+    # else
+    #     error("Invalid dimension")
+    # end
+
     return data, ddata, Symbol(sol.retcode)
 end
 
@@ -55,11 +73,11 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
         end
 
         if datasetting.model_type == "Q"
-            model_params = [ops.A, ops.F]
+            model_params = [ops.A, ops.A2u]
         elseif datasetting.model_type == "C"
-            model_params = [ops.A, ops.E]
+            model_params = [ops.A, ops.A3u]
         elseif datasetting.model_type == "QC"
-            model_params = [ops.A, ops.F, ops.E]
+            model_params = [ops.A, ops.A2u, ops.A3u]
         elseif datasetting.model_type == "N"
             model_params = ops
         else
@@ -68,7 +86,8 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
 
         data, ddata, retcode = integrate_model(
             model_params, x0, datasetting.ti, datasetting.tf, 
-            datasetting.dt, datasetting.model_type, datasetting.N
+            datasetting.dt, datasetting.model_type, datasetting.N;
+            approx_derivative=datasetting.approx_derivative
         )
 
         if isnothing(datasetting.ICs)

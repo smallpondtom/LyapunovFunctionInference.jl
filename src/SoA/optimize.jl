@@ -190,9 +190,9 @@ function opt_maxlevelsurface(op::Operators, P::AbstractArray{<:Real}, dims::Tupl
     # Compute the maximum level surface
     if (2 in dims) && (3 in dims)  # Quadratic-Cubic system
         # Compute quadratic 
-        _, αstar = opt_quad_maxlevelsurface(op.H, P, R; max_iter=max_iter, verbose=verbose)
+        _, αstar = opt_quad_maxlevelsurface(op.A2, P, R; max_iter=max_iter, verbose=verbose)
         # Compute cubic
-        _, βstar = opt_cubic_maxlevelsurface(op.G, P, R; max_iter=max_iter, verbose=verbose)
+        _, βstar = opt_cubic_maxlevelsurface(op.A3, P, R; max_iter=max_iter, verbose=verbose)
         # Use both results to compute for quad-cubic case
         tmp = αstar^2 + 4*βstar
         if tmp >= 0
@@ -202,9 +202,9 @@ function opt_maxlevelsurface(op::Operators, P::AbstractArray{<:Real}, dims::Tupl
             cstar = Inf
         end 
     elseif (2 in dims) && !(3 in dims)  # Quadratic system
-        cstar, _ = opt_quad_maxlevelsurface(op.H, P, R; max_iter=max_iter, verbose=verbose)
+        cstar, _ = opt_quad_maxlevelsurface(op.A2, P, R; max_iter=max_iter, verbose=verbose)
     elseif !(2 in dims) && (3 in dims)  # Cubic system
-        cstar, _ = opt_cubic_maxlevelsurface(op.G, P, R; max_iter=max_iter, verbose=verbose)
+        cstar, _ = opt_cubic_maxlevelsurface(op.A3, P, R; max_iter=max_iter, verbose=verbose)
     else
         error("Invalid dimensions. Support only for quadratic and cubic systems.")
     end
