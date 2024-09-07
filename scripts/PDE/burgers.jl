@@ -40,14 +40,11 @@ burgers = LnL.BurgersModel(
 
 # Reduced dimensions and OpInf options
 rmin = 1  # min dimension
-rmax = 15  # max dimension
+rmax = 12  # max dimension
 
 options = LnL.LSOpInfOption(
     system=LnL.SystemStructure(
-        is_lin=true,
-        is_quad=true,
-        has_control=true,
-        has_output=true,
+        state=[1,2],
     ),
     vars=LnL.VariableStructure(
         N=1,
@@ -55,7 +52,7 @@ options = LnL.LSOpInfOption(
     data=LnL.DataStructure(
         Δt=dt,
         deriv_type="SI",
-        DS=100,
+        DS=10,
     ),
     optim=LnL.OptimizationSetting(
         verbose=true,
@@ -95,8 +92,8 @@ end
 ## Generate the training data
 ################################
 A, F = burgers.finite_diff_model(burgers, burgers.diffusion_coeffs)
-op_fom = LnL.Operators(A=A, F=F)
-num_IC = 10
+op_fom = LnL.Operators(A=A, A2u=F)
+num_IC = 5
 Xall = Vector{Matrix{Float64}}(undef, num_IC)
 Xdotall = Vector{Matrix{Float64}}(undef, num_IC)
 X_sample = nothing
@@ -140,7 +137,7 @@ end
 #####################################
 ## Compute the intrusive POD model
 #####################################
-op_int = LnL.pod(op_fom, Vrmax, options)
+op_int = LnL.pod(op_fom, Vrmax, options.system)
 
 
 #####################################
@@ -160,12 +157,12 @@ lyapinf_options = LFI.LyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1.0e-3,
+    α=1.0e-9,
     # opt_max_iter=10,
     # δJ=1e-3,
     # β=1e-8
 )
-P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.1I(rmax))
+P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.001I(rmax))
 
 ## 
 foo = -(op_int.A' * P1' + P1 * op_int.A)
@@ -211,6 +208,7 @@ fig1 = plot_stability_radii(ρskp_r, ρstar1_r, rmin:rmax, ace_light)
 #####################################
 ## Non-intrusive LyapInf
 #####################################
+ds2= 1  # another downsampling for lyapinf
 nilyapinf_options = LFI.NILyapInf_options(
     extra_iter=3,
     optimizer="SCS",
@@ -218,11 +216,12 @@ nilyapinf_options = LFI.NILyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1.0e-3,
-    # opt_max_iter=500,
+    α=1.0e-9,
+    β=1.0e-2,
+    opt_max_iter=10,
     # δJ=1e-5,
 )
-P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.1I(rmax))
+P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.001I(rmax))
 
 ## 
 foo = -(op_int.A' * P2 + P2 * op_int.A)
@@ -231,7 +230,7 @@ eigen(foo).values
 
 ###############################
 ## Compute the stability radii
-###############################
+    j###############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
 ρskp_r = Float64[]
 for r in 1:rmax

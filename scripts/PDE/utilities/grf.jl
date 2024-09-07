@@ -22,7 +22,7 @@ end
 
 
 
-function gen_eigenvalues(τ::Float64, α::Float64, L::Real, BC::String)::Function
+function gen_eigenvalues(τ::Real, α::Real, L::Real, BC::String)::Function
     if BC == "P"
         λi = (i) -> sqrt(τ^(2*α-1) * (4 * i^2 * π^2 / L^2 + τ^2)^(-α))
     elseif BC == "HD" || BC == "HN"
