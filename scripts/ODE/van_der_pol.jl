@@ -236,7 +236,8 @@ fig24 = plot_doa_results(
     with_samples=false, with_training_data=false, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
-    with_Vdot_area=true, with_streamplot=true, with_colorbar=false 
+    with_Vdot_area=false, with_streamplot=true, 
+    with_colorbar=false 
 )
 display(fig24)
 
