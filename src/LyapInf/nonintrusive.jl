@@ -53,6 +53,7 @@ options = NILyapInf_options(
     verbose::Bool               = false    # Enable verbose output for the optimization
     optimize_PandQ::String      = "P"      # Optimize both P and Q 
     HSL_lib_path::String        = "none"   # Path to the HSL library
+    assume_nonorthogonal::Bool  = false    # Assume non-orthogonal x^T in the optimization
 
     @assert (optimize_PandQ in ["P", "joint", "alternate"]) "Optimize P and Q options are: P, joint, and alternate."
     @assert (optimizer in ["ipopt", "Ipopt", "SCS"]) "Optimizer options are: Ipopt and SCS."
@@ -75,11 +76,15 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
 
-    X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
-    X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
-    XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
-    D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
-    D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+    if options.assume_nonorthogonal
+        X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
+    else
+        XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
+        X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
+        X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
+        D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
+        D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+    end
 
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
         model = Model(Ipopt.Optimizer)
@@ -103,32 +108,31 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
         end
 
-        # # Custom/calligraphic P matrix (for the Frobenius norm)
-        # PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
-        # p = vec(P)
-        # for j = 1:n
-        #     PP[j,n^2*(j-1)+1:n^2*j] .= p
-        # end
-        # PP = G2E(PP)  # convert to non-redundant
+        # Custom/calligraphic P matrix (for the Frobenius norm)
+        if options.assume_nonorthogonal
+            PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+            p = vec(P)
+            for j = 1:n
+                PP[j,n^2*(j-1)+1:n^2*j] .= p
+            end
+            PP = eliminate(PP,3)  # convert to non-redundant
 
-        # Vectorized components
-        p = vec(P)
-        q = vec(Q)
-        qp = kron(q, p)
-        q = (q' * D2)'  # make it non-redundant
-        qp = (qp' * D4)'  # make it non-redundant
+            @variable(model, Z[1:n, 1:K])
+            @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
+            @objective(model, Min, sum(Z.^2))
+        else
+            # Vectorized components
+            p = vec(P)
+            q = vec(Q)
+            qp = Matrix(q ⊗ p)
+            q = (q' * D2)'  # make it non-redundant
+            qp = (qp' * D4)'  # make it non-redundant
 
-        # @variable(model, Z[1:n, 1:K])
-        # @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
-        # @objective(model, Min, sum(Z.^2))
+            @variable(model, Z)
+            @constraint(model, Z .== 2.0*p'*XdX + q'*X2 - qp'*X4)
+            @objective(model, Min, sum(Z^2))
+        end
 
-        # @variable(model, Z[1:n, 1:K])
-        # @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
-        # @objective(model, Min, sum(Z.^2))
-
-        @variable(model, Z)
-        @constraint(model, Z .== 2.0*p'*XdX + q'*X2 - qp'*X4)
-        @objective(model, Min, sum(Z^2))
 
         # Add constraints for positive definiteness:
         # Cholesky decomposition constraint: P = L * L'
@@ -151,25 +155,27 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
         end
 
-        # # Custom/calligraphic P matrix (for the Frobenius norm)
-        # PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
-        # p = vec(P)
-        # for j = 1:n
-        #     PP[j,n^2*(j-1)+1:n^2*j] .= p
-        # end
-        # PP = G2E(PP)  # convert to non-redundant
+        if options.assume_nonorthogonal
+            # Custom/calligraphic P matrix (for the Frobenius norm)
+            PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+            p = vec(P)
+            for j = 1:n
+                PP[j,n^2*(j-1)+1:n^2*j] .= p
+            end
+            PP = eliminate(PP,3)  # convert to non-redundant
 
-        p = vec(P)
-        q = vec(Q)
-        qp = kron(q, p)
-        q = (q' * D2)'  # make it non-redundant
-        qp = (qp' * D4)'  # make it non-redundant
+            @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
+            @objective(model, Min, inside_norm)
+        else
+            p = vec(P)
+            q = vec(Q)
+            qp = Matrix(q ⊗ p)
+            q = (q' * D2)'  # make it non-redundant
+            qp = (qp' * D4)'  # make it non-redundant
 
-        # @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
-        # @objective(model, Min, inside_norm)
-
-        @expression(model, inside_norm, sum((2.0*p'*XdX + q'*X2 - qp'*X4).^2))  
-        @objective(model, Min, inside_norm)
+            @expression(model, inside_norm, sum((2.0*p'*XdX + q'*X2 - qp'*X4).^2))  
+            @objective(model, Min, inside_norm)
+        end
 
         # Add a constraint to make A positive definite
         for i in 1:n
@@ -188,24 +194,25 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
-    # X3 = cubeMatStates(X)
 
-    X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
-    X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
-    XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
-    D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
-    D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+    if options.assume_nonorthogonal
+        X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
 
-    # # Custom/caligraphic P matrix (for the Frobenius norm)
-    # PP = SparseMatrixCSC{Float64,Int64}(undef, n, n^3)
-    # p = vec(P)
-    # for j = 1:n
-    #     PP[j,n^2*(j-1)+1:n^2*j] .= p
-    # end
-    # PP = G2E(PP)  # convert to non-redundant
+        # Custom/caligraphic P matrix (for the Frobenius norm)
+        PP = SparseMatrixCSC{Float64,Int64}(undef, n, n^3)
+        p = vec(P)
+        for j = 1:n
+            PP[j,n^2*(j-1)+1:n^2*j] .= p
+        end
+        PP = G2E(PP)  # convert to non-redundant
+    else
+        XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
+        X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
+        X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
+        D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
+        D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+    end
 
-    p = vec(P)
-    
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
 
         model = Model(Ipopt.Optimizer)
@@ -229,19 +236,22 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
             set_start_value.(Q, Qi)  # set initial guess for the quadratic P matrix
         end
 
-        # Vectorized components
-        q = vec(Q)
-        qp = q ⊗ p
-        q = (q' * D2)'  # make it non-redundant
-        qp = (qp' * D4)'  # make it non-redundant
+        if options.assume_nonorthogonal 
+            @variable(model, Z[1:n, 1:K])
+            @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
+            @objective(model, Min, sum(Z.^2))
+        else
+            # Vectorized components
+            p = vec(P)
+            q = vec(Q)
+            qp = Matrix(q ⊗ p)
+            q = (q' * D2)'  # make it non-redundant
+            qp = (qp' * D4)'  # make it non-redundant
 
-        # @variable(model, Z[1:n, 1:K])
-        # @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
-        # @objective(model, Min, sum(Z.^2))
-
-        @variable(model, Z)
-        @constraint(model, Z .== 2.0*p'*XdX + q'*X2 - qp'*X4)
-        @objective(model, Min, sum(Z^2))
+            @variable(model, Z)
+            @constraint(model, Z .== 2.0*p'*XdX + q'*X2 - qp'*X4)
+            @objective(model, Min, sum(Z^2))
+        end
 
         # Add constraints for positive definiteness:
         # Cholesky decomposition constraint: Q = R * R'
@@ -266,17 +276,20 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
         end
         set_string_names_on_creation(model, false)
 
-        # Vectorized components
-        q = vec(Q)
-        qp = q ⊗ p
-        q = (q' * D2)'  # make it non-redundant
-        qp = (qp' * D4)'  # make it non-redundant
+        if options.assume_nonorthogonal
+            @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
+            @objective(model, Min, inside_norm)
+        else
+            # Vectorized components
+            p = vec(P)
+            q = vec(Q)
+            qp = Matrix(q ⊗ p)
+            q = (q' * D2)'  # make it non-redundant
+            qp = (qp' * D4)'  # make it non-redundant
 
-        # @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
-        # @objective(model, Min, inside_norm)
-
-        @expression(model, inside_norm, sum((2.0*p'*XdX + q'*X2 - qp'*X4).^2))
-        @objective(model, Min, inside_norm)
+            @expression(model, inside_norm, sum((2.0*p'*XdX + q'*X2 - qp'*X4).^2))
+            @objective(model, Min, inside_norm)
+        end
 
         # Add a constraint to make positive definite
         for i in 1:n
@@ -297,11 +310,15 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILya
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
 
-    X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
-    X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
-    XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
-    D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
-    D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+    if options.assume_nonorthogonal
+        X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
+    else
+        X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
+        X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
+        XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
+        D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
+        D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+    end
 
     model = Model(Ipopt.Optimizer)
     set_optimizer_attribute(model, "max_iter", options.max_iter)
@@ -325,14 +342,6 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILya
         set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
     end
 
-    # # Custom/calligraphic P matrix (for the Frobenius norm)
-    # PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
-    # p = vec(P)
-    # for j = 1:n
-    #     PP[j,n^2*(j-1)+1:n^2*j] .= p
-    # end
-    # PP = G2E(PP)  # convert to non-redundant
-
     # Q matrix
     @variable(model, Q[1:n, 1:n], Symmetric)
     @variable(model, Rd[1:n, 1:n] >= 0, Symmetric)  # Lower triangular matrix
@@ -341,27 +350,37 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILya
         set_start_value.(Q, Qi)  # set initial guess for the quadratic P matrix
     end
 
-    # Vectorized components
-    p = vec(P)
-    q = vec(Q)
-    qp = q ⊗ p
-    q = (q' * D2)'  # make it non-redundant
-    qp = (qp' * D4)'  # make it non-redundant
+    if options.assume_nonorthogonal
+        # Custom/calligraphic P matrix (for the Frobenius norm)
+        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        p = vec(P)
+        for j = 1:n
+            PP[j,n^2*(j-1)+1:n^2*j] .= p
+        end
+        PP = G2E(PP)  # convert to non-redundant
 
-    # # Objective
-    # @variable(model, Z[1:n, 1:K])
-    # @constraint(
-    #     model, 
-    #     Z .== 2.0*P*Xdot + Q*X - Q*PP*X3
-    # )
-    # @objective(model, Min, sum(Z.^2))
+        # Objective
+        @variable(model, Z[1:n, 1:K])
+        @constraint(
+            model, 
+            Z .== 2.0*P*Xdot + Q*X - Q*PP*X3
+        )
+        @objective(model, Min, sum(Z.^2))
+    else
+        # Vectorized components
+        p = vec(P)
+        q = vec(Q)
+        qp = Matrix(q ⊗ p)
+        q = (q' * D2)'  # make it non-redundant
+        qp = (qp' * D4)'  # make it non-redundant
 
-    @variable(model, Z)
-    @constraint(
-        model, 
-        Z .== 2.0*p'*XdX + q'*X2 - qp'*X4
-    )
-    @objective(model, Min, sum(Z^2))
+        @variable(model, Z)
+        @constraint(
+            model, 
+            Z .== 2.0*p'*XdX + q'*X2 - qp'*X4
+        )
+        @objective(model, Min, sum(Z^2))
+    end
 
     # Add constraints for positive definiteness:
     # Cholesky decomposition constraint: P = L * L' and Q = R * R'
