@@ -110,14 +110,15 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
          poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
-         integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true, mz=10)
+         integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true, mz=10, 
+         axis_labels=[L"x_1", L"x_2"])
     with_theme(theme_latexfonts()) do
         figsize = with_Vdot_area && with_colorbar ? (900,900) : (600,700)
         fig2 = Figure(size=figsize, fontsize=35, figure_padding=(with_colorbar ? (0,10,0,0) : (-40,0,0,0)))
         ax2 = Axis(fig2[1,1],
             title=ax2title,
-            xlabel=L"x_1",
-            ylabel=L"x_2",
+            xlabel=axis_labels[1],
+            ylabel=axis_labels[2],
             xlabelsize=35,
             ylabelsize=35,
             aspect=DataAspect(),
@@ -186,7 +187,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         # Plot the Minimal DoA with single radius
         xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
         yβ = (β) -> sqrt(c_star/maximum(Λ))*sin.(β)
-        l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:dash, linewidth=5)
+        l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:solid, linewidth=5)
 
         # Vector field of state trajectories
         if with_streamplot
@@ -206,7 +207,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                             points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
 
         elements = Any[l1, l2]
-        labels = [L"\partial\mathcal{V}(c_*)", L"\partial\mathcal{B}_{\rho_*}"]
+        labels = [L"\partial\mathcal{D}(c_*)", L"\partial\mathcal{B}_{\rho_*}"]
         if with_training_data
             push!(elements, elem_3)
             push!(labels, L"training data$$")
@@ -217,9 +218,11 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
             else
-                push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
-                pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
-                push!(elements, pol)
+                if with_Vdot_area
+                    push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
+                    pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
+                    push!(elements, pol)
+                end
                 Legend(fig2[2,:], elements, labels,
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
@@ -232,9 +235,11 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=2, 
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
             else
-                push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
-                pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
-                push!(elements, pol)
+                if with_Vdot_area
+                    push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
+                    pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
+                    push!(elements, pol)
+                end
                 Legend(fig2[2,:], elements, labels,
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_training_data ? 3 : 2), 
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
@@ -243,6 +248,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         return fig2
     end
 end
+
 
 
 function plot_both_doa_results(ops, c_star1, c_star2, P1, P2, Vdot1, Vdot2, xrange, yrange;

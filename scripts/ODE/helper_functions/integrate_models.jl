@@ -7,15 +7,16 @@
     DS::Real
     x0_bnds::Tuple{<:Real, <:Real}
     model_type::String
-    ICs::Union{Nothing, Array{<:Array{<:Real}}}=nothing
+    ICs::Union{Nothing, AbstractArray{<:AbstractArray{<:Real}}, AbstractArray{<:Real}}=nothing
     filter_tol::Real=1e6
     keep_unstable::Bool=false
     approx_derivative::Bool=false
 end
 
 # Integrate the model
-function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Function}, x0::Array{<:Real}, 
-                        ti::Real, tf::Real, dt::Real, type::String, dim::Int; approx_derivative::Bool=false)
+function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Function,AbstractArray{<:Real}}, 
+                         x0::Union{Real,Array{<:Real}}, ti::Real, tf::Real, dt::Real, type::String, dim::Int; 
+                         approx_derivative::Bool=false)
     if type == "Q"
         prob = ODEProblem(lin_quad_model!, x0, (ti, tf), ops)
     elseif type == "C"
@@ -67,9 +68,17 @@ function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Funct
     ct = 0
     while ct < datasetting.num_ic
         if isnothing(datasetting.ICs)  # Generate random ICs
-            x0 = (ub - lb)*rand(datasetting.N) .+ lb
+            if datasetting.N == 1
+                x0 = [(ub - lb)*rand() .+ lb]
+            else
+                x0 = (ub - lb)*rand(datasetting.N) .+ lb
+            end
         else  # Use the provided ICs
-            x0 = datasetting.ICs[ct+1]
+            if datasetting.N == 1
+                x0 = [datasetting.ICs[ct+1]]
+            else
+                x0 = datasetting.ICs[ct+1]
+            end
         end
 
         if datasetting.model_type == "Q"

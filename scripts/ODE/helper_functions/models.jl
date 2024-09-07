@@ -1,3 +1,20 @@
+# 2D Zubov example
+function Zubov1D()
+    A = -1.0
+    G = 1.0
+    E = 1.0
+    return LnL.Operators(A=A, A3u=E, A3=G)
+end
+
+
+function Zubov2D()
+    A = [-1.0 0.0; 0.0 -1.0]
+    G = LnL.makeCubicOp(2, [(1,1,2,1)], [2.0])
+    E = LnL.eliminate(G,3)
+    return LnL.Operators(A=A, A3u=E, A3=G)
+end
+
+
 # 2D quadratic example
 function Quad2D() 
     A = [-2.0 0.0; 0.0 -1.0]
@@ -118,6 +135,70 @@ function TrigExp2()
     F = LnL.eliminate(H,2)
     f = (x) -> A*x + F*(x ⊘ x) + [0.5 * (exp(x[1]) - 1.0); x[1] * cos(max(min(x[1],1e6),-1e6))]
     return f
+end
+
+
+# 10D synthetic example
+function Synthetic10D()
+    # Linear
+    A = zeros(10,10)
+    for i in 1:10
+        if i % 2 == 0
+            A[i,i] = -1.0
+            A[i,i-1] = -0.5
+        else
+            A[i,i] = -1.0
+            A[i,i+1] = 0.5
+        end
+    end
+
+    # Quadratic
+    idx = [(9,9,1),(1,1,3),(7,7,5),(2,2,10)]
+    val = [-0.1,-0.1,0.1,0.1]
+    H = LnL.makeQuadOp(10, idx, val)
+    F = LnL.eliminate(H,2)
+    return LnL.Operators(A=A, A2u=F, A2=H)
+end
+
+
+# Networked Van der Pol oscillator
+function NetworkedVanDerPol(μ::AbstractArray{<:Real,1}, Z::AbstractArray{<:Real,2}, Ad::AbstractArray{<:Real,2})
+    N = length(μ)
+    A = zeros(2N,2N)
+    quad = Dict(:idx=>Tuple{Int,Int,Int}[], :val=>Float64[])
+    cube = Dict(:idx=>Tuple{Int,Int,Int,Int}[], :val=>Float64[])
+    for i in 1:N
+        # indices for i-th Van der Pol oscillator
+        i1 = 2(i-1) + 1
+        i2 = 2i
+
+        # Fill in the linear part
+        A[i1,i2] = -1.0
+        A[i2,i1] = 1.0
+        A[i2,i2] = -μ[i]
+
+        # Fill in the cubic part
+        push!(cube[:idx], (i1,i1,i2,i2))
+        push!(cube[:val], μ[i])
+
+        # Fill in the quadratic part
+        for j in 1:N
+            # j1 = 2*(j-1) + 1
+            j2 = 2j
+            if i != j
+                if !iszero(Ad[i,j])
+                    ζij = Z[i,j]
+                    push!(quad[:idx], (i1,j2,i2))
+                    push!(quad[:val], ζij)
+                end
+            end
+        end
+    end
+    H = LnL.makeQuadOp(2N, quad[:idx], quad[:val])
+    F = LnL.eliminate(H,2)
+    G = LnL.makeCubicOp(2N, cube[:idx], cube[:val])
+    E = LnL.eliminate(G,3)
+    return LnL.Operators(A=A, A2u=F, A2=H, A3u=E, A3=G)
 end
 
 

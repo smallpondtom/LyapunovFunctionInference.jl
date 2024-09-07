@@ -39,3 +39,29 @@ function square_ic(side_length::Real, number_of_ic::Int;
     end
     return ics, length(ics)
 end
+
+
+function rand_in_ball(n::Int, R::Float64, fixed_radius::Bool=false)
+    # Step 1: Generate a random point on the n-dimensional unit sphere
+    v = randn(n)  # Random vector with normally distributed components
+    v /= norm(v)  # Normalize to get a point on the n-dimensional unit sphere
+
+    # Step 2: Generate a random radius scaled for uniform distribution in the ball
+    if fixed_radius
+        r = R
+    else
+        r = R * rand()^(1/n)  # Radius scaled by R, with correct distribution
+    end
+
+    # Step 3: Return the random vector inside the ball
+    return r * v  # Scale the unit vector by the random radius
+end
+
+
+function rand_in_ball(n::Int, R::Float64, number_of_ic::Int; fixed_radius::Bool=false)
+    ics = Vector{<:Real}[]
+    for i in 1:number_of_ic
+        push!(ics, rand_in_ball(n, R, fixed_radius))
+    end
+    return ics
+end
