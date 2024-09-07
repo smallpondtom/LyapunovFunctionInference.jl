@@ -79,8 +79,8 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
 
     # Unpack operators
     A = op.A 
-    F = op.F
-    E = op.E
+    H = op.A2
+    G = op.A3
 
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
         model = Model(Ipopt.Optimizer)
@@ -213,22 +213,46 @@ function optimize_P(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T},
         #     -invec(inv((A ⊗ 1.0I(n)) + (1.0I(n) ⊗ A)) * vec(R), n, n)
         # )
 
-        # Custom/calligraphic P matrix (for the Frobenius norm)
-        PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        # # Custom/calligraphic P matrix (for the Frobenius norm)
+        # PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+        # p = vec(P)
+        # for j = 1:n
+        #     PP[j,n^2*(j-1)+1:n^2*j] .= p
+        # end
+        # PP = G2E(PP)  # convert to non-redundant
+
+        # Vectorized variables
         p = vec(P)
-        for j = 1:n
-            PP[j,n^2*(j-1)+1:n^2*j] .= p
-        end
-        PP = G2E(PP)  # convert to non-redundant
+        q = vec(Q)
+        qp = kron(q, p)
+        D2 = dupmat(n, 2)
+        D3 = dupmat(n, 3)
+        D4 = dupmat(n, 4)
+
+        PA = P * A 
+        pa = vec(PA)
+        pa = (pa' * D2)'
+
+        PH = P * H
+        ph = vec(PH)
+        ph = (ph' * D3)'
+
+        # PE = P * E
+        # pe = vec(PE)
+
+        q = (q' * D2)'
+        qp = (qp' * D4)'
 
         if options.is_quad && options.is_cubic
-            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
+            @expression(model, inside_norm, sum((2.0*p'*X2 + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
+            # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X - Q*PP*X3).^2))
             # @expression(model, inside_norm, 
             #     sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] + 2.0*P*E*X3[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
             # )
             # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + 2.0*P*E*X3 + Q*X + Qtilde*X3).^2))
         elseif options.is_quad
-            @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3).^2))
+            @expression(model, inside_norm, sum((2.0*pa'*X2 + 2.0*ph'*X3 + q'*X2 - qp'X4).^2))
+            # @expression(model, inside_norm, sum((2.0*P*A*X + 2.0*P*F*X2 + Q*X - Q*PP*X3).^2))
             # @expression(model, inside_norm, 
             #     sum(sum((2.0*P*A*X[:,i] + 2.0*P*F*X2[:,i] - Q*X[:,i]*X[:,i]'*P*X[:,i] + Q*X[:,i]).^2) for i = 1:K)
             # )
