@@ -48,7 +48,7 @@ FIXED_IC = false
 ## Generate Data
 #################
 # Set the parameters for networked Van der Pol oscillator
-N = 8
+N = 10
 rng = seed!(123)
 Z = rand(rng, Uniform(-0.1,0.1), N, N)
 μ = rand(rng, Uniform(0.5,2.5), N)
@@ -74,7 +74,7 @@ ops = NetworkedVanDerPol(μ, Z, Ad)  # Get the operators
 ## Define the data settings
 datasetting = DataSetting(
     N=2*N,                   # dimension
-    num_ic=60,               # number of initial conditions
+    num_ic=80,               # number of initial conditions
     ti=0.0, tf=10.0,         # initial and final time
     dt=0.01,                 # time step
     DS=1,                    # down-sampling
@@ -105,8 +105,8 @@ X, Xdot = generate_data(datasetting, ops)  # Generate the data
 
 ## Save the data
 if SAVEDATA
-    writedlm("./scripts/ODE/data/2D_zubov/X.csv", X, ",")
-    writedlm("./scripts/ODE/data/2D_zubov/Xdot.csv", Xdot, ",")
+    writedlm("./scripts/ODE/data/networked_van_der_pol/X.csv", X, ",")
+    writedlm("./scripts/ODE/data/networked_van_der_pol/Xdot.csv", Xdot, ",")
 end
 
 
@@ -158,80 +158,81 @@ P2, Q, _, _ = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.01I(2*N))
 ##############################
 ## Optimize the level surface
 ##############################
-cstar2, call, x_sample = nothing, nothing, nothing
-V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A2u * ⊘(x,2) + 2*x' * P2 * ops.A3u * ⊘(x,3)
-if SAMPLE
-    cstar2, call, x_sample = LFI.sample_maxlevelsurface(
-        V2, Vdot2, 1e8, 2N, (-1,1); method="memory", history=true,
-    )
-else
-    cstar2 = LFI.opt_maxlevelsurface(ops, P2, (1,2,3); verbose=true)
-end
+cstar2, call, x_sample = zeros(N), nothing, nothing
+for idx in 1:N
+    f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
+    V2 = (x) -> x' * P2[2idx-1:2idx,2idx-1:2idx] * x
+    Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
 
-# Print the results
-ρstar2 = sqrt(cstar2) * ρmin  # optimized level surface
-println("Optimal max level surface: ", cstar2)
-println("SKP stability radius: ", ρskp)
-println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
-println("Optimal max stability radius from NI-LyapInf: ", ρstar2)
+    if SAMPLE
+        cstar2[idx] = LFI.sample_maxlevelsurface(
+            V2, Vdot2, 1e5, 2, (-1.5,1.5); method="memory", history=false,
+        )
+    else
+        # This needs debugging
+        cstar2[idx] = LFI.opt_maxlevelsurface(ops, P2, (1,2,3); verbose=true)
+    end
+    @info "Optimized level surface for subsystem $(idx): $(cstar2[idx])"
+end
 
 
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
 # x11-x12
+idx = 3
+f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
+Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
 
-f = (x) -> [-x[2], x[1] - μ[1]*(1-x[1]^2)*x[2]]
-Vdot2 = (x) -> 2*x' * P2[1:2,1:2] * f(x)
-
-fig14 = plot_doa_results(
-    f, cstar2, x_sample, P2[1:2,1:2], Vdot2, (-4,4), (-4,4);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="Synthetic 10D", dims="N",
+fig1 = plot_doa_results(
+    f, cstar2[idx], x_sample, P2[2idx-1:2idx,2idx-1:2idx], Vdot2, (-4,4), (-4,4);
+    heatmap_lb=-1e5, meshsize=1e-2, ax2title=L"Subsystem %$(idx): $(x_{%$(idx)1},x_{%$(idx)2})$", dims="N",
     with_samples=false, with_training_data=false, training_data=X,
     with_Vdot_area=false, with_streamplot=true, 
     integration_params=(
         f, datasetting.ti, datasetting.tf, 
         datasetting.dt, "N",
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.05, 
+    sample_true_doa=true, rr=0.1, sample_width=0.1, 
     analytical_doa=1, mz=10, 
-    with_colorbar=false, axis_labels=[L"x_{11}", L"x_{12}"]
+    with_colorbar=false, axis_labels=[L"x_{%$(idx)1}", L"x_{%$(idx)2}"]
 )
-display(fig14)
-
-## x21-x22
-
-f = (x) -> [-x[2], x[1] - μ[2]*(1-x[1]^2)*x[2]]
-Vdot2 = (x) -> 2*x' * P2[3:4,3:4] * f(x)
-
-fig14 = plot_doa_results(
-    f, cstar2, x_sample, P2[3:4,3:4], Vdot2, (-4,4), (-4,4);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="Synthetic 10D", dims="N",
-    with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=false, with_streamplot=true, 
-    integration_params=(
-        f, datasetting.ti, datasetting.tf, 
-        datasetting.dt, "N",
-    ),
-    sample_true_doa=true, rr=0.1, sample_width=0.05, 
-    analytical_doa=1, mz=10, 
-    with_colorbar=false, axis_labels=[L"x_{21}", L"x_{22}"]
-)
-display(fig14)
+display(fig1)
 
 
 ####################
 ## Save the figures
 ####################
 if SAVEFIG
-    # save("scripts/ODE/plot/2D_zubov/intrusive.png", fig12)
-    save("scripts/ODE/plot/2D_zubov/nonintrusive.png", fig14)
-    # save("scripts/ODE/plot/2D_zubov/comparison.png", fig15)
-    # save("scripts/ODE/plot/2D_zubov/verify.pdf", fig16)
-    # save("scripts/ODE/plot/2D_zubov/intrusive_and_nonintrusive.png", fig17)
-    # save("scripts/ODE/plot/2D_zubov/RoA_unadjusted.png", fig18)
+    save("scripts/ODE/plot/networked_van_der_pol/subsystem1_20.png", fig1)
 end
 
 
+####################
+## Plot the network
+####################
+using Graphs
+using GraphMakie
+using GraphMakie.NetworkLayout
 
+for i in 1:N 
+    Ad[i,i] = 0
+end
+
+g = SimpleDiGraph(Ad)
+f, ax, p = graphplot(g;
+    layout=Shell(),
+    ilabels=[L"N_{%$i}" for i in 1:N],
+    ilabels_fontsize=30,
+    ilabels_color=:white,
+    arrow_shift=:end,
+    arrow_size=30,
+    node_color=:black, 
+    node_size=50.0, 
+    edge_color=:black, 
+    edge_width=3.0
+)
+resize!(f.scene, 600, 600)
+hidedecorations!(ax); hidespines!(ax)
+ax.aspect = DataAspect()
+display(f)

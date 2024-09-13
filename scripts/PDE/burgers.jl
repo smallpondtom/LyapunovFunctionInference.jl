@@ -35,7 +35,7 @@ include("utilities/verfication.jl")
 Nx = 2^7; dt = 1e-4
 burgers = LnL.BurgersModel(
     spatial_domain=Ω, time_domain=(0.0, 1.0), Δx=(Ω[2] + 1/Nx)/Nx, Δt=dt,
-    diffusion_coeffs=0.05, BC=:periodic, conservation_type=:EP
+    diffusion_coeffs=0.05, BC=:periodic, conservation_type=:NC
 )
 
 # Reduced dimensions and OpInf options
@@ -93,7 +93,7 @@ end
 ################################
 A, F = burgers.finite_diff_model(burgers, burgers.diffusion_coeffs)
 op_fom = LnL.Operators(A=A, A2u=F)
-num_IC = 5
+num_IC = 40
 Xall = Vector{Matrix{Float64}}(undef, num_IC)
 Xdotall = Vector{Matrix{Float64}}(undef, num_IC)
 X_sample = nothing
@@ -157,12 +157,13 @@ lyapinf_options = LFI.LyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1.0e-9,
+    α=1.0e-4,
+    assume_nonorthogonal=true,
     # opt_max_iter=10,
     # δJ=1e-3,
     # β=1e-8
 )
-P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.001I(rmax))
+P1, Q1, cost1, ∇cost1 = LFI.lyapinf(op_int, Vrmax' * X[:,1:ds2:end], lyapinf_options; Qi=0.01I(rmax))
 
 ## 
 foo = -(op_int.A' * P1' + P1 * op_int.A)
@@ -216,12 +217,12 @@ nilyapinf_options = LFI.NILyapInf_options(
     verbose=true,
     optimize_PandQ="P",
     HSL_lib_path=HSL_jll.libhsl_path,
-    α=1.0e-9,
+    α=1.0e-4,
     β=1.0e-2,
     opt_max_iter=10,
     # δJ=1e-5,
 )
-P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.001I(rmax))
+P2, Q2, cost2, ∇cost2 = LFI.nilyapinf(Vrmax' * X[:,1:ds2:end], Vrmax' * R[:,1:ds2:end], nilyapinf_options; Qi=0.01I(rmax))
 
 ## 
 foo = -(op_int.A' * P2 + P2 * op_int.A)

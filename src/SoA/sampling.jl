@@ -79,7 +79,7 @@ end
 
 
 function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, 
-        state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history=false)
+        state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false)
     c_underbar_star = 0
     c_bar_star = Inf
     E = [0.0]

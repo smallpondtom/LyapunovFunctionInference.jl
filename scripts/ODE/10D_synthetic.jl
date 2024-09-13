@@ -64,8 +64,8 @@ datasetting = DataSetting(
 
 # Import or generate data depending on the constants
 if IMPORTDATA
-    global X = readdlm("./scripts/ODE/data/2D_zubov/X.csv", ',')
-    global Xdot = readdlm("./scripts/ODE/data/2D_zubov/Xdot.csv", ',')
+    global X = readdlm("./scripts/ODE/data/10D_synthetic/X.csv", ',')
+    global Xdot = readdlm("./scripts/ODE/data/10D_synthetic/Xdot.csv", ',')
 else
     # if FIXED_IC
     #     datasetting.ICs, datasetting.num_ic = radial_ic(3.0, datasetting.num_ic)
@@ -75,8 +75,8 @@ end
 
 ## Save the data
 if SAVEDATA
-    writedlm("./scripts/ODE/data/2D_zubov/X.csv", X, ",")
-    writedlm("./scripts/ODE/data/2D_zubov/Xdot.csv", Xdot, ",")
+    writedlm("./scripts/ODE/data/10D_synthetic/X.csv", X, ",")
+    writedlm("./scripts/ODE/data/10D_synthetic/Xdot.csv", Xdot, ",")
 end
 
 ###############################
@@ -259,12 +259,12 @@ display(fig14)
 ## Save the figures
 ####################
 if SAVEFIG
-    # save("scripts/ODE/plot/2D_zubov/intrusive.png", fig12)
-    save("scripts/ODE/plot/2D_zubov/nonintrusive.png", fig14)
-    # save("scripts/ODE/plot/2D_zubov/comparison.png", fig15)
-    # save("scripts/ODE/plot/2D_zubov/verify.pdf", fig16)
-    # save("scripts/ODE/plot/2D_zubov/intrusive_and_nonintrusive.png", fig17)
-    # save("scripts/ODE/plot/2D_zubov/RoA_unadjusted.png", fig18)
+    # save("scripts/ODE/plot/10D_synthetic/intrusive.png", fig12)
+    save("scripts/ODE/plot/10D_synthetic/nonintrusive.png", fig14)
+    # save("scripts/ODE/plot/10D_synthetic/comparison.png", fig15)
+    # save("scripts/ODE/plot/10D_synthetic/verify.pdf", fig16)
+    # save("scripts/ODE/plot/10D_synthetic/intrusive_and_nonintrusive.png", fig17)
+    # save("scripts/ODE/plot/10D_synthetic/RoA_unadjusted.png", fig18)
 end
 
 
