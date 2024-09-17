@@ -21,6 +21,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
@@ -179,21 +180,23 @@ end
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
+# From the array of cstar2 choose best cstar value
+cstar = 0.017
 # x11-x12
-idx = 3
+idx = 6
 f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
 Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
 
 fig1 = plot_doa_results(
-    f, cstar2[idx], x_sample, P2[2idx-1:2idx,2idx-1:2idx], Vdot2, (-4,4), (-4,4);
+    f, cstar, x_sample, P2[2idx-1:2idx,2idx-1:2idx], Vdot2, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title=L"Subsystem %$(idx): $(x_{%$(idx)1},x_{%$(idx)2})$", dims="N",
     with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=false, with_streamplot=true, 
+    with_Vdot_area=true, with_streamplot=true, 
     integration_params=(
         f, datasetting.ti, datasetting.tf, 
         datasetting.dt, "N",
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.1, 
+    sample_true_doa=true, rr=0.1, sample_width=0.05, 
     analytical_doa=1, mz=10, 
     with_colorbar=false, axis_labels=[L"x_{%$(idx)1}", L"x_{%$(idx)2}"]
 )
@@ -204,7 +207,7 @@ display(fig1)
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/networked_van_der_pol/subsystem1_20.png", fig1)
+    save("scripts/ODE/plot/networked_van_der_pol/subsystem6_20.png", fig1)
 end
 
 
@@ -236,3 +239,4 @@ resize!(f.scene, 600, 600)
 hidedecorations!(ax); hidespines!(ax)
 ax.aspect = DataAspect()
 display(f)
+save("./scripts/ODE/plot/networked_van_der_pol/network.png", f)
