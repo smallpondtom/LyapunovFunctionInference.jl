@@ -4,7 +4,7 @@
     <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/src/assets/logo-light.png">
-        <img alt="logo" src="docs/src/assets/logo.png" width="750" height="250">
+        <img alt="logo" src="docs/src/assets/logo.png" width="450" height="150">
     </picture>
 </div>
 
