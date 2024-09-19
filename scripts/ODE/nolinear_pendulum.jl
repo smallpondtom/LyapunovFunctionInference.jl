@@ -20,6 +20,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
@@ -65,10 +66,6 @@ if IMPORTDATA
 else
     if FIXED_IC
         datasetting.ICs, datasetting.num_ic = square_ic(4.0, datasetting.num_ic)
-        # d1, n1 = square_ic(4.0, datasetting.num_ic)
-        # d2, n2 = square_ic(3.5, datasetting.num_ic)
-        # datasetting.ICs = vcat(d1, d2)
-        # datasetting.num_ic = n1 + n2
     end
     global X, Xdot = generate_data(datasetting, f)  # Generate the data
 end
@@ -124,7 +121,7 @@ fig11 = plot_cstar_convergence(call)
 fig12 = plot_doa_results(
     f, cstar, x_sample, P2, Vdot2, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Nonlinear Pendulum",
-    with_samples=false, dims="N", training_data=X, with_training_data=false, with_Vdot_area=false,
+    with_samples=false, dims="N", training_data=X, with_training_data=false, with_Vdot_area=true,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
     sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, analytical_doa=1
 )

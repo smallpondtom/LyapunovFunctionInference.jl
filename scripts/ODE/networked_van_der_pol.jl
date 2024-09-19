@@ -183,7 +183,7 @@ end
 # From the array of cstar2 choose best cstar value
 cstar = 0.017
 # x11-x12
-idx = 6
+idx = 1
 f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
 Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
 

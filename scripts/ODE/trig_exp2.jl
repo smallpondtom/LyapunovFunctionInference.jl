@@ -20,6 +20,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 

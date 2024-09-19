@@ -20,6 +20,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
@@ -86,12 +87,12 @@ ops = VanDerPol_cubic(μ)  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=10,              # number of initial conditions
-    ti=0.0, tf=5.0,        # initial and final time
+    ti=0.0, tf=30.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                   # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
     model_type="C",         # model type
-    keep_unstable=true,
+    keep_unstable=false,
     filter_tol=3,
     approx_derivative=false,
 )
@@ -234,9 +235,9 @@ fig24 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-3.5,3.5), (-3.5,3.5);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Van der Pol", dims="C",
     with_samples=false, with_training_data=false, training_data=X,
-    analytical_doa=hcat(x_data, y_data), 
-    poly_points=poly_points,
-    with_Vdot_area=false, with_streamplot=true, 
+    # analytical_doa=hcat(x_data, y_data), 
+    # poly_points=poly_points,
+    with_Vdot_area=true, with_streamplot=true, 
     with_colorbar=false 
 )
 display(fig24)

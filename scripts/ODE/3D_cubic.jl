@@ -20,6 +20,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
@@ -194,9 +195,9 @@ if SAMPLE
 end
 fig34 = plot_doa_results_3D(
     ops, cstar2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
-    meshsize=5.0e-2, ax2title="3D Cubic", dims="QC",
+    meshsize=2.0e-2, ax2title="3D Cubic", dims="QC",
     with_streamplot=false, with_samples=false, animate=false,
-    with_training_data=true, training_data=X
+    with_training_data=false, training_data=X
 )
 display(GLMakie.Screen(), fig34)
 
@@ -237,7 +238,7 @@ display(GLMakie.Screen(), fig36)
 fig37 = plot_combine_3d(
     cstar2, ρstar2, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
     ([ops.A, ops.A2u, ops.A3u], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    15000; meshsize=2.5e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
+    15000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
     views=[0.0, 0.8pi, 0.05pi], # training_data=X, 
 )
 

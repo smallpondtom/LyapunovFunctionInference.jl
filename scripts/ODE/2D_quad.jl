@@ -20,6 +20,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
@@ -205,8 +206,9 @@ fig14 = plot_doa_results(
         [ops.A, ops.A2u], datasetting.ti, datasetting.tf, 
         datasetting.dt, datasetting.model_type,
     ),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, 
-    analytical_doa=1, mz=10
+    sample_true_doa=true, rr=0.1, sample_width=0.05, 
+    analytical_doa=1, mz=10,
+    with_colorbar=false,
 )
 display(fig14)
 
