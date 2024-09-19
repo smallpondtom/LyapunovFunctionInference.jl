@@ -61,6 +61,11 @@ options = NILyapInf_options(
 end
 
 
+"""
+$(SIGNATURE)
+
+Compute the column-wise Kronecker product of Xdot and X: Xdot ⊗ X
+"""
 function xdot_kron_x(Xdot, X)
     function vec_col(xdot, x)
         return xdot ⊗ x
@@ -70,6 +75,36 @@ function xdot_kron_x(Xdot, X)
 end
 
 
+"""
+$(SIGNATURE)
+
+Compute the column-wise Kronecker product of X and Xdot: X ⊗ Xdot
+"""
+function x_kron_xdot(Xdot, X)
+    function vec_col(x, xdot)
+        return x ⊗ xdot
+    end
+    tmp = vec_col.(eachcol(X), eachcol(Xdot))
+    return reduce(hcat, tmp)
+end
+
+
+"""
+    optimize_P(X, Xdot, Q, options; Pi=nothing) → P, cost
+
+Optimize the P matrix for the NILyapInf method.
+
+# Arguments
+- `X::AbstractArray{T}`: State trajectory data
+- `Xdot::AbstractArray{T}`: State trajectory derivative data
+- `Q::AbstractArray{T}`: Q matrix of auxiliary function
+- `options::NILyapInf_options`: Options for the optimization
+- `Pi::AbstractArray{T}`: Initial P matrix for the optimization
+
+# Output
+- `P::AbstractArray{T}`: Optimized P matrix
+- `cost::Real`: Objective value of the optimization
+"""
 function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArray{T}, 
         options::NILyapInf_options; Pi=nothing) where {T<:Real}
     n, K = size(X)
@@ -80,6 +115,8 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
         X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
     else
         XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
+        XXd = x_kron_xdot(Xdot, X)  # X ⊗ Xdot  (redundant)
+
         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
         D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
@@ -129,7 +166,7 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
             qp = (qp' * D4)'  # make it non-redundant
 
             @variable(model, Z)
-            @constraint(model, Z .== 2.0*p'*XdX + q'*X2 - qp'*X4)
+            @constraint(model, Z .== p'*(XdX + XXd) + q'*X2 - qp'*X4)
             @objective(model, Min, sum(Z^2))
         end
 
@@ -173,7 +210,7 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
             q = (q' * D2)'  # make it non-redundant
             qp = (qp' * D4)'  # make it non-redundant
 
-            @expression(model, inside_norm, sum((2.0*p'*XdX + q'*X2 - qp'*X4).^2))  
+            @expression(model, inside_norm, sum((p'*(XdX + XXd) + q'*X2 - qp'*X4).^2))  
             @objective(model, Min, inside_norm)
         end
 
@@ -189,6 +226,22 @@ function optimize_P(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArra
 end
 
 
+"""
+    optimize_Q(X, Xdot, P, options; Qi=nothing) → Q, cost
+
+Optimize the Q matrix for the NILyapInf method.
+
+# Arguments
+- `X::AbstractArray{T}`: State trajectory data
+- `Xdot::AbstractArray{T}`: State trajectory derivative data
+- `P::AbstractArray{T}`: P matrix of Lyapunov function
+- `options::NILyapInf_options`: Options for the optimization
+- `Qi::AbstractArray{T}`: Initial Q matrix for the optimization
+
+# Output
+- `Q::AbstractArray{T}`: Optimized Q matrix
+- `cost::Real`: Objective value of the optimization
+"""
 function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArray{T}, 
         options::NILyapInf_options; Qi=nothing) where {T<:Real}
     n, K = size(X)
@@ -207,6 +260,8 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
         PP = G2E(PP)  # convert to non-redundant
     else
         XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
+        XXd = x_kron_xdot(Xdot, X)  # X ⊗ Xdot  (redundant)
+
         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
         D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
@@ -249,7 +304,7 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
             qp = (qp' * D4)'  # make it non-redundant
 
             @variable(model, Z)
-            @constraint(model, Z .== 2.0*p'*XdX + q'*X2 - qp'*X4)
+            @constraint(model, Z .== p'*(XdX + XXd) + q'*X2 - qp'*X4)
             @objective(model, Min, sum(Z^2))
         end
 
@@ -287,7 +342,7 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
             q = (q' * D2)'  # make it non-redundant
             qp = (qp' * D4)'  # make it non-redundant
 
-            @expression(model, inside_norm, sum((2.0*p'*XdX + q'*X2 - qp'*X4).^2))
+            @expression(model, inside_norm, sum((p'*(XdX + XXd) + q'*X2 - qp'*X4).^2))
             @objective(model, Min, inside_norm)
         end
 
@@ -304,6 +359,23 @@ function optimize_Q(X::AbstractArray{T}, Xdot::AbstractArray{T}, P::AbstractArra
 end
 
 
+"""
+    optimize_PQ(X, Xdot, options; Pi=nothing, Qi=nothing) → P, Q, cost
+
+Optimize the P and Q matrices for the NILyapInf method.
+
+# Arguments
+- `X::AbstractArray{T}`: State trajectory data
+- `Xdot::AbstractArray{T}`: State trajectory derivative data
+- `options::NILyapInf_options`: Options for the optimization
+- `Pi::AbstractArray{T}`: Initial P matrix for the optimization
+- `Qi::AbstractArray{T}`: Initial Q matrix for the optimization
+
+# Output
+- `P::AbstractArray{T}`: Optimized P matrix
+- `Q::AbstractArray{T}`: Optimized Q matrix
+- `cost::Real`: Objective value of the optimization
+"""
 function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILyapInf_options; 
         Pi=nothing, Qi=nothing) where {T<:Real}
     n, K = size(X)
@@ -313,9 +385,11 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILya
     if options.assume_nonorthogonal
         X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
     else
+        XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
+        XXd = x_kron_xdot(Xdot, X)  # X ⊗ Xdot  (redundant)
+
         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
-        XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
         D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
         D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
     end
@@ -377,7 +451,7 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILya
         @variable(model, Z)
         @constraint(
             model, 
-            Z .== 2.0*p'*XdX + q'*X2 - qp'*X4
+            Z .== 2.0*p'*(XdX + XXd) + q'*X2 - qp'*X4
         )
         @objective(model, Min, sum(Z^2))
     end
@@ -398,6 +472,24 @@ function optimize_PQ(X::AbstractArray{T}, Xdot::AbstractArray{T}, options::NILya
 end
 
 
+"""
+    nilyapinf(X, Xdot, options; Pi=nothing, Qi=nothing) → P, Q, cost, ∇cost
+
+Infer the Lyapunov function using the Non-Intrusive Lyapunov Function Inference (NILyapInf) method.
+
+# Arguments
+- `X::AbstractArray{T}`: State trajectory data
+- `Xdot::AbstractArray{T}`: State trajectory derivative data
+- `options::NILyapInf_options`: Options for the optimization
+- `Pi::AbstractArray{T}`: Initial P matrix for the optimization
+- `Qi::AbstractArray{T}`: Initial Q matrix for the optimization
+
+# Output
+- `P::AbstractArray{T}`: Optimized P matrix
+- `Q::AbstractArray{T}`: Optimized Q matrix
+- `cost::Real`: Objective value of the optimization
+- `∇cost::Real`: Gradient of the objective value
+"""
 function nilyapinf(
     X::AbstractArray{T},  # state trajectory data
     Xdot::AbstractArray{T},  # state trajectory derivative data
