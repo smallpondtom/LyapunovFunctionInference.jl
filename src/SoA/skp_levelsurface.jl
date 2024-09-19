@@ -6,7 +6,7 @@ export skp_levelsurface
                      G::AbstractArray{T}=[]; dims::Tuple=(1,2)) where T<:Real
 
 Estimate the stability radius of the system using the inferred Lyapunov function P by
-Sawant, Kramer, and Peherstorfer (SKP).
+Sawant, Kramer, and Peherstorfer (SKP) [SawantPRS2023](@citet).
 
 # Arguments
 * `P::AbstractArray{T}`: inferred quadratic Lyapunov function matrix
@@ -18,11 +18,6 @@ Sawant, Kramer, and Peherstorfer (SKP).
 # Returns
 * `ρ::Float64`: estimated SKP stability radius
 * `c::Float64`: estimated SKP level surface 
-
-# References
-N. Sawant, B. Kramer, and B. Peherstorfer, “Physics-informed regularization and structure preservation
-for learning stable reduced models from data with operator inference,” Computer Methods in Applied 
-Mechanics and Engineering, vol. 404, p. 115836, Feb. 2023, doi: 10.1016/j.cma.2022.115836.
 """
 function skp_levelsurface(P::AbstractArray{T}, A::AbstractArray{T}; A2::AbstractArray{T}=T[],
                    A3::AbstractArray{T}=T[], dims::Tuple=(1,2), tol::Real=1e-15) where T<:Real

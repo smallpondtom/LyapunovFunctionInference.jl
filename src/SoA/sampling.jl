@@ -1,3 +1,8 @@
+"""
+$(SIGNATURE)
+
+Sample the maximum level surface of a function using memoryless algorithm in [NajafiFSM2016](@citet).
+"""
 function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, 
         state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history=false)
     c_hat_star = Inf
@@ -36,6 +41,12 @@ function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int,
 end
 
 
+"""
+$(SIGNATURE)
+
+Sample the maximum level surface of a function using memoryless algorithm in [NajafiFSM2016](@citet)
+for lifted systems.
+"""
 function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, Nl::Int, gp::Int, 
         state_space::Union{Array,Tuple}, lifter::lifting; uniform_state_space::Bool=true, history=false)
     c_hat_star = Inf
@@ -78,6 +89,11 @@ function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, Nl::
 end
 
 
+"""
+$(SIGNATURE)
+
+Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet).
+"""
 function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, 
         state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false)
     c_underbar_star = 0
@@ -127,6 +143,12 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
 end
 
 
+"""
+$(SIGNATURE)
+
+Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet)
+for lifted systems.
+"""
 function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, Nl::Int, gp::Int,
         state_space::Union{Array,Tuple}, lifter::lifting; uniform_state_space::Bool=true, history=false)
     c_underbar_star = 0
@@ -183,7 +205,11 @@ end
 
 
 """
-use
+$(SIGNATURE)
+
+Sample the maximum level surface of a function using original enhanced algorithm based on [NajafiFSM2016](@citet).
+
+# Enhancements
 - Stratified Sampling: Divide the state space into strata and sample more systematically from each stratum.
 - Quasi-Monte Carlo Methods: These methods use low-discrepancy sequences instead of random sampling to
   ensure a more uniform coverage of the space, which can lead to faster convergence in higher dimensions.
@@ -303,6 +329,17 @@ function enhanced_sampling_with_memory(V::Function, V_dot::Function, ns::Real, N
 end
 
 
+"""
+$(SIGNATURE)
+
+Sample the maximum level surface of a function using original enhanced algorithm based on [NajafiFSM2016](@citet)
+for lifted systems.
+
+# Enhancements
+- Stratified Sampling: Divide the state space into strata and sample more systematically from each stratum.
+- Quasi-Monte Carlo Methods: These methods use low-discrepancy sequences instead of random sampling to
+  ensure a more uniform coverage of the space, which can lead to faster convergence in higher dimensions.
+"""
 function enhanced_sampling_with_memory(V::Function, V_dot::Function, ns::Real, N::Int, Nl::Int,
         gp::Int, state_space::Array, n_strata::Int, lifter::lifting; history=false, sampler="sobol")
 
@@ -415,7 +452,31 @@ function enhanced_sampling_with_memory(V::Function, V_dot::Function, ns::Real, N
 end
 
 
+"""
+$(SIGNATURE)
 
+Sample the maximum level surface of a function using the specified method.
+
+# Arguments
+- `V::Function`: Function to be sampled.
+- `V_dot::Function`: Derivative of the function to be sampled.
+- `ns::Real`: Number of samples.
+- `N::Int`: Dimension of the state space.
+- `state_space::Union{Array,Tuple}`: State space bounds.
+- `Nl::Int=0`: Dimension of the lifted state space.
+- `gp::Int=1`: Number of grid points for the lifter.
+- `n_strata::Int=2^N`: Number of strata for enhanced sampling.
+- `method::String="memoryless"`: Sampling method. Options are memoryless, memory, and enhanced.
+- `lifter::lifting=nothing`: Lifting function for lifted systems.
+- `uniform_state_space::Bool=true`: Uniform sampling from the state space.
+- `history::Bool=false`: Return history of the sampling process.
+- `sampler::String="sobol"`: Quasi-Monte Carlo sampler for enhanced sampling.
+
+# Returns
+- `c_hat_star::Real`: Maximum level surface value.
+- `chistory::Array{Float64}`: History of the maximum level surface value.
+- `xi_all::Array{Float64}`: Sampled points.
+"""
 function sample_maxlevelsurface(V, V_dot, ns, N, state_space; Nl=0, gp=1,
         n_strata=Int(2^N), method="memoryless", lifter=nothing, uniform_state_space=true, history=false, sampler="sobol")
     if method == "memoryless"

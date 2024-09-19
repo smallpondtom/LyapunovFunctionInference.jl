@@ -1,3 +1,8 @@
+"""
+$(SIGNATURE)
+
+Convert the quadratic matrix to an affine-linear representation.
+"""
 function affinelinear_quad(H::AbstractArray{<:Real})
     n = size(H,1)
     Htilde = zeros(n,n,n)
@@ -7,6 +12,12 @@ function affinelinear_quad(H::AbstractArray{<:Real})
     return Htilde
 end
 
+
+"""
+$(SIGNATURE)
+
+Convert the cubic matrix to an affine-linear representation.
+"""
 function affinelinear_cubic(G::AbstractArray{<:Real})
     n = size(G,1)
     Gtilde = zeros(n,n,n,n)
@@ -16,6 +27,12 @@ function affinelinear_cubic(G::AbstractArray{<:Real})
     return Gtilde
 end
 
+
+"""
+$(SIGNATURE)
+
+Compute the maximum level surface of the quadratic system using convex optimization.
+"""
 function opt_quad_maxlevelsurface(H::AbstractArray{T}, P::AbstractArray{T}, R::AbstractArray{T};
                                   max_iter, verbose) where {T<:Real}
     # dimension of the dynamics' state
@@ -73,6 +90,11 @@ function opt_quad_maxlevelsurface(H::AbstractArray{T}, P::AbstractArray{T}, R::A
 end
 
 
+"""
+$(SIGNATURE)
+
+Compute the maximum level surface of the cubic system using convex optimization.
+"""
 function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::AbstractArray{T};
                                   max_iter, verbose) where {T<:Real}
     # dimension of the dynamics' state
@@ -177,6 +199,24 @@ function opt_cubic_maxlevelsurface(G::AbstractArray{T}, P::AbstractArray{T}, R::
 end
 
 
+"""
+    opt_maxlevelsurface(op::Operators, P::AbstractArray{<:Real}, dims::Tuple=(1,2);
+                        max_iter=1000, verbose=false, symm_tol=1e-15) → cstar
+
+Compute the maximum level surface of the quadratic, cubic, or quadratic-cubic system using 
+convex optimization [TesiSD1996](@citet).
+
+# Arguments
+- `op::Operators`: The operators of the system.
+- `P::AbstractArray{<:Real}`: The solution of the Lyapunov equation.
+- `dims::Tuple=(1,2)`: The dimensions of the system. Default is `(1,2)`.
+- `max_iter=1000`: The maximum number of iterations. Default is `1000`.
+- `verbose=false`: Whether to display the optimization process. Default is `false`.
+- `symm_tol=1e-15`: The tolerance for checking the symmetry of the matrix. Default is `1e-15`.
+
+# Output
+- `cstar`: The maximum level surface.
+"""
 function opt_maxlevelsurface(op::Operators, P::AbstractArray{<:Real}, dims::Tuple=(1,2);
                              max_iter=1000, verbose=false, symm_tol=1e-15)
     # Compute the R matrix from the Lyapunov equation
