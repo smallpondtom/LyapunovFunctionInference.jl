@@ -1,5 +1,5 @@
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Convert the quadratic matrix to an affine-linear representation.
 """
@@ -14,7 +14,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Convert the cubic matrix to an affine-linear representation.
 """
@@ -29,7 +29,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Compute the maximum level surface of the quadratic system using convex optimization.
 """
@@ -91,7 +91,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Compute the maximum level surface of the cubic system using convex optimization.
 """

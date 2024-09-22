@@ -111,9 +111,13 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
          poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
          integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true, mz=10, 
-         axis_labels=[L"x_1", L"x_2"])
+         axis_labels=[L"x_1", L"x_2"], with_ball=true)
     with_theme(theme_latexfonts()) do
-        figsize = with_Vdot_area && with_colorbar ? (900,900) : (600,700)
+
+        # Colorset
+        colorset = Makie.categorical_colors(:tol_light,9)
+
+        figsize = with_Vdot_area && with_colorbar ? (900,900) : with_ball ? (600, 700) : (700,700)
         fig2 = Figure(size=figsize, fontsize=35, figure_padding=(with_colorbar ? (0,10,0,0) : (-40,0,0,0)))
         ax2 = Axis(fig2[1,1],
             title=ax2title,
@@ -133,7 +137,10 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
 
         if with_Vdot_area
             data = [Vdot([x,y]) for x=xpoints, y=ypoints]
-            hm = heatmap!(ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), alpha=0.7, highclip=:transparent)
+            hm = heatmap!(
+                ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), 
+                colormap=:hawaii, alpha=0.7, highclip=:transparent, lowclip=colorset[2]
+            )
             if with_colorbar
                 Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
                 rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
@@ -150,15 +157,15 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                     data, _, _ = integrate_model(f, x0, ti, tf, dt, type, 2)
                     # Plot the sample if it is within the true DoA
                     if norm(data[:,end], 2) <= rr
-                        scatter!(ax2, data[1,1], data[2,1], color=:green3, label="", strokewidth=0, alpha=0.7, markersize=mz)
+                        scatter!(ax2, data[1,1], data[2,1], color=colorset[5], label="", strokewidth=0, alpha=0.7, markersize=mz)
                     end
                 end
-                bd = PolyElement(color=(:green3,0.7), strokecolor=:transparent, strokewidth=1)
+                bd = PolyElement(color=(colorset[5],0.7), strokecolor=:transparent, strokewidth=1)
             else
-                lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=:green, linestyle=:solid, linewidth=3)
-                poly!(ax2, Point2f[poly_points...], color=(:green3, 0.7), strokecolor=:transparent)
-                bd = [PolyElement(color=(:green3,0.7), strokecolor=:transparent, strokewidth=1),
-                LineElement(color=:green, linestyle=:solid)]
+                lines!(ax2, analytical_doa[:,1], analytical_doa[:,2], color=colorset[5], linestyle=:solid, linewidth=3)
+                poly!(ax2, Point2f[poly_points...], color=(colorset[5], 0.7), strokecolor=:transparent)
+                bd = [PolyElement(color=(colorset[5],0.7), strokecolor=:transparent, strokewidth=1),
+                LineElement(color=colorset[5], linestyle=:solid)]
             end
         end
 
@@ -185,9 +192,11 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         # lines!(ax2, xα(α), yα(α), label="", color=:black, linewidth=2)
 
         # Plot the Minimal DoA with single radius
-        xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
-        yβ = (β) -> sqrt(c_star/maximum(Λ))*sin.(β)
-        l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:solid, linewidth=5)
+        if with_ball 
+            xβ = (β) -> sqrt(c_star/maximum(Λ))*cos.(β)
+            yβ = (β) -> sqrt(c_star/maximum(Λ))*sin.(β)
+            l2 = lines!(ax2, xβ(α), yβ(α), label="", color=:red, linestyle=:solid, linewidth=5)
+        end
 
         # Vector field of state trajectories
         if with_streamplot
@@ -206,16 +215,23 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         elem_3 = MarkerElement(color=:blue, marker=:circle, markersize=20, 
                             points=Point2f[(0.1, 0.5), (0.5, 0.5), (0.9, 0.5)])
 
-        elements = Any[l1, l2]
-        labels = [L"\partial\mathcal{D}(c_*)", L"\partial\mathcal{B}_{\rho_*}"]
+        if with_ball
+            elements = Any[l1, l2]
+            labels = [L"estimated DoA$$", L"Stability Sphere$$"]
+        else
+            elements = Any[l1]
+            labels = [L"estimated DoA$$"]
+        end
+
         if with_training_data
             push!(elements, elem_3)
             push!(labels, L"training data$$")
         end
+
         if isnothing(analytical_doa)
             if with_colorbar
                 Legend(fig2[2,:], elements, labels,
-                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : with_ball ? 2 : 3),
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
             else
                 if with_Vdot_area
@@ -224,7 +240,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                     push!(elements, pol)
                 end
                 Legend(fig2[2,:], elements, labels,
-                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : 2),
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : with_ball ? 2 : 3),
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
             end
         else
@@ -241,7 +257,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                     push!(elements, pol)
                 end
                 Legend(fig2[2,:], elements, labels,
-                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_training_data ? 3 : 2), 
+                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_training_data ? 3 : with_ball ? 2 : 1), 
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
             end
         end
@@ -1246,6 +1262,313 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
         labelhalign=:left, patchsize=(40,40), 
         padding=(10.0f0, 10.0f0, 10.0f0, 10.0f0)
     )
+
+    return fig
+end
+
+
+function plot_3d_crosssections(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integration_params, max_iter;
+                               meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q", dim=3, δ=0.1,
+                               f=nothing)
+    # Initialize the plot
+    fig = Figure(size=(1000,400))
+
+    # Colorset
+    colorset = Makie.categorical_colors(:tol_light,9)
+
+    # Cross-sections of each 2D plane
+    ax11 = Axis(fig[1:3,1],
+        xlabel=L"x_1", ylabel=L"x_2",
+        xlabelsize=30, ylabelsize=30,
+        limits=(xrange..., yrange...),
+        aspect=DataAspect()
+    )
+    ax12 = Axis(fig[1:3,2],
+        xlabel=L"x_1", ylabel=L"x_3",
+        xlabelsize=30, ylabelsize=30,
+        limits=(xrange..., zrange...),
+        aspect=DataAspect()
+    )
+    ax13 = Axis(fig[1:3,3],
+        xlabel=L"x_2", ylabel=L"x_3",
+        xlabelsize=30, ylabelsize=30,
+        limits=(yrange..., zrange...),
+        aspect=DataAspect()
+    )
+
+    #####################
+    # Details of 3D plot 
+    #####################
+    xi, xf = xrange[1], xrange[2]
+    yi, yf = yrange[1], yrange[2]
+    zi, zf = zrange[1], zrange[2]
+    xpoints = xi:meshsize:xf
+    ypoints = yi:meshsize:yf
+    zpoints = zi:meshsize:zf
+
+    # Plot the Lyapunov function ellipse
+    Λ, V = eigen(P)
+    a = sqrt(c_star/Λ[1])
+    b = sqrt(c_star/Λ[2])
+    c = sqrt(c_star/Λ[3])
+    M(u,v) = [a*cos(u)*sin(v), b*sin(u)*sin(v), c*cos(v)]  # ellipsoid
+    RM(u,v) = V * M(u,v)  # rotated ellipsoid
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
+
+    ####################
+    # 2D cross-sections 
+    ####################
+    ops, ti, tf, dt, type = integration_params
+    for _ in 1:max_iter
+        lb, ub = xrange
+        x0 = (ub .- lb) .* rand() .+ lb
+        lb, ub = yrange
+        y0 = (ub .- lb) .* rand() .+ lb
+        lb, ub = zrange
+        z0 = (ub .- lb) .* rand() .+ lb
+
+        # Plot the 2D samples
+        data, _, _ = integrate_model(ops, [x0, y0, 0.0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            scatter!(ax11, x0, y0, color=colorset[5], label="", strokewidth=0) 
+        end
+
+        data, _, _ = integrate_model(ops, [x0, 0.0, z0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            scatter!(ax12, x0, z0, color=colorset[5], label="", strokewidth=0) 
+        end
+
+        data, _, _ = integrate_model(ops, [0.0, y0, z0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            scatter!(ax13, y0, z0, color=colorset[5], label="", strokewidth=0) 
+        end
+    end
+
+    # Plot the ellipses
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[1,1]*cos.(θ).^2 + 2*P[1,2]*cos.(θ).*sin.(θ) + P[2,2]*sin.(θ).^2))
+    xs = (θ) -> rho(θ) .* cos.(θ)
+    ys = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax11, xs(u), ys(u), color=:black, linestyle=:solid, linewidth=6, label="")
+
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[1,1]*cos.(θ).^2 + 2*P[1,3]*cos.(θ).*sin.(θ) + P[3,3]*sin.(θ).^2))
+    xs = (θ) -> rho(θ) .* cos.(θ)
+    zs = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax12, xs(u), zs(u), color=:black, linestyle=:solid, linewidth=6, label="")
+
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[2,2]*cos.(θ).^2 + 2*P[2,3]*cos.(θ).*sin.(θ) + P[3,3]*sin.(θ).^2))
+    ys = (θ) -> rho(θ) .* cos.(θ)
+    zs = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax13, ys(u), zs(u), color=:black, linestyle=:solid, linewidth=6, label="")
+
+    # Vector field of state trajectories
+    if !isnothing(f)
+        f1(x) = Point2f(f[1](x))
+        f2(x) = Point2f(f[2](x))
+        f3(x) = Point2f(f[3](x))
+
+        streamplot!(ax11, f1, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
+        streamplot!(ax12, f2, xi..xf, zi..zf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
+        streamplot!(ax13, f3, yi..yf, zi..zf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
+    end
+
+    # Legend 
+    elem1 = LineElement(color=:black, linestyle=:solid, linewidth=8)
+    elem2 = PolyElement(color=colorset[5], strokecolor=:transparent)
+    labels = [
+        L"estimated DoA$$", 
+        L"true DoA$$", 
+    ]
+    Legend(fig[4,1:3], 
+        [elem1, elem2],
+        labels, orientation=:horizontal,
+        rowgap=10, labelsize=35, groupgap=60, 
+        colgap=40, patchsize=(60,35), labelhalign=:left, 
+        # padding=(10.0f0, 10.0f0, 10.0f0, 10.0f0),
+        framevisible=false, 
+    )
+    return fig
+end
+
+
+function plot_3d_crosssections2(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integration_params, max_iter;
+                                meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q", dim=3, δ=0.1,
+                                f=nothing, views=[[],[],[]], cmap=:buda)
+    # Initialize the plot
+    fig = Figure(size=(1000,700))
+
+    # Colorset
+    colorset = Makie.categorical_colors(:tol_light,9)
+
+    # Cross-sections of each 2D plane
+    ax11 = Axis(fig[1:3,1],
+        xlabel=L"x_1", ylabel=L"x_2",
+        xlabelsize=30, ylabelsize=30,
+        limits=(xrange..., yrange...),
+        aspect=DataAspect()
+    )
+    ax12 = Axis(fig[1:3,2],
+        xlabel=L"x_1", ylabel=L"x_3",
+        xlabelsize=30, ylabelsize=30,
+        limits=(xrange..., zrange...),
+        aspect=DataAspect()
+    )
+    ax13 = Axis(fig[1:3,3],
+        xlabel=L"x_2", ylabel=L"x_3",
+        xlabelsize=30, ylabelsize=30,
+        limits=(yrange..., zrange...),
+        aspect=DataAspect()
+    )
+
+    #####################
+    # Details of 3D plot 
+    #####################
+    xi, xf = xrange[1], xrange[2]
+    yi, yf = yrange[1], yrange[2]
+    zi, zf = zrange[1], zrange[2]
+    xpoints = xi:meshsize:xf
+    ypoints = yi:meshsize:yf
+    zpoints = zi:meshsize:zf
+
+    # Plot the Lyapunov function ellipse
+    Λ, V = eigen(P)
+    a = sqrt(c_star/Λ[1])
+    b = sqrt(c_star/Λ[2])
+    c = sqrt(c_star/Λ[3])
+    M(u,v) = [a*cos(u)*sin(v), b*sin(u)*sin(v), c*cos(v)]  # ellipsoid
+    RM(u,v) = V * M(u,v)  # rotated ellipsoid
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
+
+    ####################
+    # 2D cross-sections 
+    ####################
+    ops, ti, tf, dt, type = integration_params
+    for _ in 1:max_iter
+        lb, ub = xrange
+        x0 = (ub .- lb) .* rand() .+ lb
+        lb, ub = yrange
+        y0 = (ub .- lb) .* rand() .+ lb
+        lb, ub = zrange
+        z0 = (ub .- lb) .* rand() .+ lb
+
+        # Plot the 2D samples
+        data, _, _ = integrate_model(ops, [x0, y0, 0.0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            scatter!(ax11, x0, y0, color=colorset[5], label="", strokewidth=0) 
+        end
+
+        data, _, _ = integrate_model(ops, [x0, 0.0, z0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            scatter!(ax12, x0, z0, color=colorset[5], label="", strokewidth=0) 
+        end
+
+        data, _, _ = integrate_model(ops, [0.0, y0, z0], ti, tf, dt, type, dim)
+        ϵf = norm(data[:,end], 2)
+        if ϵf <= δ
+            scatter!(ax13, y0, z0, color=colorset[5], label="", strokewidth=0) 
+        end
+    end
+
+    # Plot the ellipses
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[1,1]*cos.(θ).^2 + 2*P[1,2]*cos.(θ).*sin.(θ) + P[2,2]*sin.(θ).^2))
+    xs = (θ) -> rho(θ) .* cos.(θ)
+    ys = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax11, xs(u), ys(u), color=:black, linestyle=:solid, linewidth=6, label="")
+
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[1,1]*cos.(θ).^2 + 2*P[1,3]*cos.(θ).*sin.(θ) + P[3,3]*sin.(θ).^2))
+    xs = (θ) -> rho(θ) .* cos.(θ)
+    zs = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax12, xs(u), zs(u), color=:black, linestyle=:solid, linewidth=6, label="")
+
+    u = range(0, 2π, length=100)
+    rho = (θ) -> sqrt.(c_star ./ (P[2,2]*cos.(θ).^2 + 2*P[2,3]*cos.(θ).*sin.(θ) + P[3,3]*sin.(θ).^2))
+    ys = (θ) -> rho(θ) .* cos.(θ)
+    zs = (θ) -> rho(θ) .* sin.(θ)
+    lines!(ax13, ys(u), zs(u), color=:black, linestyle=:solid, linewidth=6, label="")
+
+    # Vector field of state trajectories
+    if !isnothing(f)
+        f1(x) = Point2f(f[1](x))
+        f2(x) = Point2f(f[2](x))
+        f3(x) = Point2f(f[3](x))
+
+        streamplot!(ax11, f1, xi..xf, yi..yf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
+        streamplot!(ax12, f2, xi..xf, zi..zf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
+        streamplot!(ax13, f3, yi..yf, zi..zf, arrow_size=10, colormap=:gray1, alpha=0.4, gridsize=(32,32,32))
+    end
+
+    # Legend 
+    elem1 = LineElement(color=:black, linestyle=:solid, linewidth=8)
+    elem2 = PolyElement(color=colorset[5], strokecolor=:transparent)
+    elem3 = PolyElement(color=Makie.resample_cmap(cmap, 5)[end], strokecolor=:transparent)
+    labels = [
+        L"estimated DoA$$", 
+        L"true DoA$$", 
+        L"$\frac{d\tilde{V}}{dt}>0$ region"
+    ]
+    Legend(fig[4,1:3], 
+        [elem1, elem2, elem3],
+        labels, orientation=:horizontal,
+        rowgap=10, labelsize=35, groupgap=60, 
+        colgap=40, patchsize=(60,35), labelhalign=:left, 
+        # padding=(10.0f0, 10.0f0, 10.0f0, 10.0f0),
+        framevisible=false, 
+    )
+
+    # 3D plots
+    ax21 = Axis3(fig[5:7,1],
+        # title=ax2title, titlesize=32, titlegap=0.0,
+        # xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        # xlabelsize=30, ylabelsize=30, zlabelsize=30,
+        limits=(xrange..., yrange..., zrange...),
+        perspectiveness=views[1][1], azimuth=views[1][2], elevation=views[1][3], 
+        aspect=(1,1,1)
+    )
+    ax22 = Axis3(fig[5:7,2],
+        # title=ax2title, titlesize=32, titlegap=0.0,
+        # xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        # xlabelsize=30, ylabelsize=30, zlabelsize=30,
+        limits=(xrange..., yrange..., zrange...),
+        perspectiveness=views[2][1], azimuth=views[2][2], elevation=views[2][3], 
+        aspect=(1,1,1)
+    )
+    ax23 = Axis3(fig[5:7,3],
+        # title=ax2title, titlesize=32, titlegap=0.0,
+        # xlabel=L"x_1", ylabel=L"x_2", zlabel=L"x_3",
+        # xlabelsize=30, ylabelsize=30, zlabelsize=30,
+        limits=(xrange..., yrange..., zrange...),
+        perspectiveness=views[3][1], azimuth=views[3][2], elevation=views[3][3], 
+        aspect=(1,1,1)
+    )
+
+    # Heatmap to show area where Vdot > 0
+    data = [Vdot([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
+    data = data .* (data .>= 0)
+
+    # Plot the Lyapunov function ellipse
+    u, v = range(0, 2π, length=20), range(0, π, length=20)
+    xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
+    for ax in [ax21, ax22, ax23]
+        volume!(ax, xpoints, ypoints, zpoints, data, 
+            algorithm=:iso, isorange=0.5, colormap=cmap,
+            colorrange=(0,0.1)
+        )
+        wireframe!(ax, 
+            xs, ys, zs, color=:black
+        )
+        hidedecorations!(ax)
+    end
 
     return fig
 end

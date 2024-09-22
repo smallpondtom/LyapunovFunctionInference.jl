@@ -235,10 +235,10 @@ fig24 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-3.5,3.5), (-3.5,3.5);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Van der Pol", dims="C",
     with_samples=false, with_training_data=false, training_data=X,
-    # analytical_doa=hcat(x_data, y_data), 
-    # poly_points=poly_points,
-    with_Vdot_area=true, with_streamplot=true, 
-    with_colorbar=false 
+    analytical_doa=hcat(x_data, y_data), 
+    poly_points=poly_points,
+    with_Vdot_area=false, with_streamplot=true, 
+    with_colorbar=false, with_ball=false
 )
 display(fig24)
 

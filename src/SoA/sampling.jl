@@ -1,5 +1,5 @@
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using memoryless algorithm in [NajafiFSM2016](@citet).
 """
@@ -42,7 +42,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using memoryless algorithm in [NajafiFSM2016](@citet)
 for lifted systems.
@@ -90,7 +90,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet).
 """
@@ -144,7 +144,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet)
 for lifted systems.
@@ -205,7 +205,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using original enhanced algorithm based on [NajafiFSM2016](@citet).
 
@@ -330,7 +330,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using original enhanced algorithm based on [NajafiFSM2016](@citet)
 for lifted systems.
@@ -453,7 +453,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Sample the maximum level surface of a function using the specified method.
 

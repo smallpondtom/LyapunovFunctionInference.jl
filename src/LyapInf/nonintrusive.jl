@@ -62,7 +62,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Compute the column-wise Kronecker product of Xdot and X: Xdot ⊗ X
 """
@@ -76,7 +76,7 @@ end
 
 
 """
-$(SIGNATURE)
+$(SIGNATURES)
 
 Compute the column-wise Kronecker product of X and Xdot: X ⊗ Xdot
 """

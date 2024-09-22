@@ -121,9 +121,9 @@ fig11 = plot_cstar_convergence(call)
 fig12 = plot_doa_results(
     f, cstar, x_sample, P2, Vdot2, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Nonlinear Pendulum",
-    with_samples=false, dims="N", training_data=X, with_training_data=false, with_Vdot_area=true,
+    with_samples=false, dims="N", training_data=X, with_training_data=false, with_Vdot_area=false,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, analytical_doa=1
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, analytical_doa=1, with_ball=false
 )
 display(fig11)
 display(fig12)

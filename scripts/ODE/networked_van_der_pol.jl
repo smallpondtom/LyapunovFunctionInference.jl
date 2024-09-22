@@ -183,7 +183,7 @@ end
 # From the array of cstar2 choose best cstar value
 cstar = 0.017
 # x11-x12
-idx = 1
+idx = 6
 f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
 Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
 
@@ -191,13 +191,13 @@ fig1 = plot_doa_results(
     f, cstar, x_sample, P2[2idx-1:2idx,2idx-1:2idx], Vdot2, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title=L"Subsystem %$(idx): $(x_{%$(idx)1},x_{%$(idx)2})$", dims="N",
     with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=true, with_streamplot=true, 
+    with_Vdot_area=false, with_streamplot=true, 
     integration_params=(
         f, datasetting.ti, datasetting.tf, 
         datasetting.dt, "N",
     ),
     sample_true_doa=true, rr=0.1, sample_width=0.05, 
-    analytical_doa=1, mz=10, 
+    analytical_doa=1, mz=10, with_ball=false, 
     with_colorbar=false, axis_labels=[L"x_{%$(idx)1}", L"x_{%$(idx)2}"]
 )
 display(fig1)

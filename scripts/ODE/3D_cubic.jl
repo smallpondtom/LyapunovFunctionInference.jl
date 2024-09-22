@@ -196,7 +196,7 @@ end
 fig34 = plot_doa_results_3D(
     ops, cstar2, x_sample, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0);
     meshsize=2.0e-2, ax2title="3D Cubic", dims="QC",
-    with_streamplot=false, with_samples=false, animate=false,
+    with_streamplot=true, with_samples=false, animate=false,
     with_training_data=false, training_data=X
 )
 display(GLMakie.Screen(), fig34)
@@ -242,6 +242,37 @@ fig37 = plot_combine_3d(
     views=[0.0, 0.8pi, 0.05pi], # training_data=X, 
 )
 
+
+##
+fig37 = plot_3d_crosssections(
+    cstar2, ρstar2, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
+    ([ops.A, ops.A2u, ops.A3u], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
+    15000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
+    f = [
+        (x) -> [-x[1], -x[2] - x[1]*x[2]],
+        (x) -> [-x[1], -x[2]],
+        (x) -> [-x[1], -x[2]],
+    ]
+)
+
+##
+fig37 = plot_3d_crosssections2(
+    cstar2, ρstar2, P2, Vdot2, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
+    ([ops.A, ops.A2u, ops.A3u], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
+    15000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
+    f = [
+        (x) -> [-x[1], -x[2] - x[1]*x[2]],
+        (x) -> [-x[1], -x[2]],
+        (x) -> [-x[1], -x[2]],
+    ],
+    views =[
+        [0.0, 0.89pi, 0.05pi],
+        [0.0, pi, 0],
+        [0.0, 1.4pi, 0.1pi],
+    ],
+    cmap = :viridis
+)
+
 ####################
 ## Save the figures
 ####################
@@ -251,5 +282,6 @@ if SAVEFIG
     # save("scripts/ODE/plot/3D_cubic/comparison.png", fig34)
     # save("scripts/ODE/plot/3D_cubic/verify.png", fig35)
     # save("scripts/ODE/plot/3D_cubic/intrusive_and_nonintrusive.png", fig36)
-    save("scripts/ODE/plot/3D_cubic/3d_summary.png", fig37)
+    # save("scripts/ODE/plot/3D_cubic/3d_summary_2.png", fig37)
+    save("scripts/ODE/plot/3D_cubic/crosssections.png", fig37)
 end

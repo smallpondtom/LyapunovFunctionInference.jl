@@ -199,16 +199,16 @@ if SAMPLE
 end
 fig14 = plot_doa_results(
     ops, cstar2, x_sample, P2, Vdot2, (-5,5), (-5,5);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="2D Quadratic",
+    heatmap_lb=-1e-10, meshsize=1e-2, ax2title="2D Quadratic",
     with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=true, with_streamplot=true, 
+    with_Vdot_area=false, with_streamplot=true, 
     integration_params=(
         [ops.A, ops.A2u], datasetting.ti, datasetting.tf, 
         datasetting.dt, datasetting.model_type,
     ),
     sample_true_doa=true, rr=0.1, sample_width=0.05, 
     analytical_doa=1, mz=10,
-    with_colorbar=false,
+    with_colorbar=false, with_ball=false
 )
 display(fig14)
 

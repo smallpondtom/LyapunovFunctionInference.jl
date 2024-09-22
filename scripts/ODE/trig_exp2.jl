@@ -135,7 +135,8 @@ fig12 = plot_doa_results(
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Trig-Exp Nonlinear",
     with_samples=false, dims="N", with_training_data=false, training_data=X,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, analytical_doa=1
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, analytical_doa=1,
+    with_Vdot_area=false, with_ball=false
 )
 display(fig11)
 display(fig12)
