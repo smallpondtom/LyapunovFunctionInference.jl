@@ -9,10 +9,6 @@ using DelimitedFiles: writedlm, readdlm
 using GLMakie 
 using Kronecker
 using LinearAlgebra
-import Parameters: @with_kw
-import Random: rand, rand!
-import DifferentialEquations: solve, ODEProblem, RK4
-import HSL_jll
 
 
 ################
@@ -20,6 +16,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 

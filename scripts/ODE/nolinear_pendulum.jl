@@ -6,13 +6,8 @@ Nonlinear pendulum model
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm
 using Kronecker
 using LinearAlgebra
-import Parameters: @with_kw
-import Random: rand, rand!
-import DifferentialEquations: solve, ODEProblem, RK4
-import HSL_jll
 
 
 ################
@@ -37,9 +32,6 @@ include("helper_functions/generate_ic.jl")
 ##########
 ## CONSTS
 ##########
-IMPORTDATA = false
-SAVEDATA = false
-FIXED_IC = true
 SAVEFIG = false
 
 
@@ -60,52 +52,50 @@ datasetting = DataSetting(
 )
 
 # Import or generate data depending on the constants
-if IMPORTDATA
-    global X = readdlm("./scripts/ODE/data/nonlinear_pendulum/X.csv", ',')
-    global Xdot = readdlm("./scripts/ODE/data/nonlinear_pendulum/Xdot.csv", ',')
-else
-    if FIXED_IC
-        datasetting.ICs, datasetting.num_ic = square_ic(4.0, datasetting.num_ic)
-    end
-    global X, Xdot = generate_data(datasetting, f)  # Generate the data
-end
+datasetting.ICs, datasetting.num_ic = square_ic(4.0, datasetting.num_ic)
+X, Xdot = generate_data(datasetting, f)  # Generate the data
 
 
-## Save the data
-if SAVEDATA
-    writedlm("scripts/ODE/data/nonlinear_pendulum/X.csv", X, ",")
-    writedlm("scripts/ODE/data/nonlinear_pendulum/Xdot.csv", Xdot, ",")
-end
-
-###########################################
-## Infer Lyapunov function with NI-LyapInf
-###########################################
-lyapinf_options = LFI.NILyapInf_options(
+#####################
+## LyapInf settings
+#####################
+lyapinf_options = LFI.LyapInfOptions(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
-    HSL_lib_path=HSL_jll.libhsl_path,
     opt_max_iter=10,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.2I(2))
+
+
+###########################
+## Infer Lyapunov function
+###########################
+P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.2I(2))
 
 
 ##############################
 ## Compute the level surfaces
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * f(x)
+V = (x) -> x' * P * x
+Vdot = (x) -> 2*x' * P * f(x)
 cstar, call, x_sample = LFI.sample_maxlevelsurface(
-    V2, Vdot2, 1e5, 2, (-4,4); method="memory", history=true,
+    V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
 )
+
+# V = (x) -> x' * P * x
+# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# cstar = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     with_data=true, X=X, Xdot=Xdot
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin
@@ -117,33 +107,22 @@ println("Optimal max stability radius from NILyapInf: ", ρstar)
 ########################################################
 ## Plot c convergence and SoAs for non-intrusive method
 ########################################################
-fig11 = plot_cstar_convergence(call)
-fig12 = plot_doa_results(
-    f, cstar, x_sample, P2, Vdot2, (-4,4), (-4,4);
+# fig1 = plot_cstar_convergence(call)
+fig2 = plot_doa_results(
+    f, cstar, x_sample, P, Vdot, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Nonlinear Pendulum",
     with_samples=false, dims="N", training_data=X, with_training_data=false, with_Vdot_area=false,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, analytical_doa=1, with_ball=false
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.2, analytical_doa=1, with_ball=false
 )
-display(fig11)
-display(fig12)
-
-
-####################################
-## Verify the DoA using Monte Carlo
-####################################
-ρ_mc, fig13 = verify_doa(
-    ρstar,
-    (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
-    (-4,4), 5000; M=2, dim=datasetting.N
-)
-display(fig13)
+display(fig1)
+display(fig2)
 
 
 ####################
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/nonlinear_pendulum/nonintrusive.png", fig12)
-    # save("scripts/ODE/plot/nonlinear_pendulum/verify.png", fig13)
+    save("scripts/ODE/plot/nonlinear_pendulum/cstar_convergence.png", fig1)
+    save("scripts/ODE/plot/nonlinear_pendulum/estimated_doa_results.png", fig2)
 end

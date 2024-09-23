@@ -35,13 +35,6 @@ function LotkaVolterra()
     return LnL.Operators(A=A, A2u=F, A2=H)
 end
 
-# 2D cubic example
-function Cubic2D()
-    A = [-1.0 0.0; 0.0 -1.0]
-    G = UniqueKronecker.makeCubicOp(2, [(1,1,2,1)], [2.0])
-    E = UniqueKronecker.eliminate(G,3)
-    return LnL.Operators(A=A, A3u=E, A3=G)
-end
 
 # Van der Pol oscillator (cubic)
 function VanDerPol_cubic(μ::Real)
@@ -50,10 +43,6 @@ function VanDerPol_cubic(μ::Real)
     A[2,1] = 1.0
     A[2,2] = -μ
     G = UniqueKronecker.makeCubicOp(2, [(1,1,2,2)], [μ])
-    # G = zeros(2,8)
-    # G[2,2] = μ/3
-    # G[2,3] = μ/3
-    # G[2,5] = μ/3
     E = UniqueKronecker.eliminate(G,3)
     return LnL.Operators(A=A, A3u=E, A3=G)
 end
@@ -100,11 +89,10 @@ end
 
 
 # Two-machine power system
-function TwoMachinePowerSystem()
+function TwoMachinePowerSystem(δ)
     A = zeros(2,2)
     A[1,2] = 1.0
     A[2,2] = -0.5
-    δ = π/8
     f = (x) -> A*x + [0; -sin(x[1] + δ) + sin(δ)]
     return f
 end

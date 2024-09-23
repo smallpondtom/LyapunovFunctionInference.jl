@@ -142,6 +142,31 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
     end
 end
 
+function sampling_with_memory(V::Function, Vdot::Function, X::AbstractArray, Xdot::AbstractArray)
+    c_underbar_star = 0
+    c_bar_star = Inf
+    E = [0.0]
+    sizehint!(E, size(X, 2)+1)
+
+    for (x, xdot) in zip(eachcol(X), eachcol(Xdot))
+        Vdot_xi = Vdot(x, xdot)
+        V_xi = V(x)
+
+        if Vdot_xi < 0 && V_xi < c_bar_star
+            push!(E, V_xi)
+            if V_xi > c_underbar_star
+                c_underbar_star = V_xi
+            end
+        elseif Vdot_xi >= 0 && V_xi < c_bar_star
+            c_bar_star = V_xi
+            if c_underbar_star >= c_bar_star
+                c_underbar_star = maximum(filter(c -> c < c_bar_star, E))
+            end
+        end
+    end
+    return c_underbar_star
+end
+
 
 """
 $(SIGNATURES)
@@ -471,6 +496,9 @@ Sample the maximum level surface of a function using the specified method.
 - `uniform_state_space::Bool=true`: Uniform sampling from the state space.
 - `history::Bool=false`: Return history of the sampling process.
 - `sampler::String="sobol"`: Quasi-Monte Carlo sampler for enhanced sampling.
+- `with_data`: use user data
+- `X`: user data
+- `Xdot`: user time derivative data
 
 # Returns
 - `c_hat_star::Real`: Maximum level surface value.
@@ -478,8 +506,11 @@ Sample the maximum level surface of a function using the specified method.
 - `xi_all::Array{Float64}`: Sampled points.
 """
 function sample_maxlevelsurface(V, V_dot, ns, N, state_space; Nl=0, gp=1,
-        n_strata=Int(2^N), method="memoryless", lifter=nothing, uniform_state_space=true, history=false, sampler="sobol")
+                                n_strata=Int(2^N), method="memoryless", lifter=nothing, 
+                                uniform_state_space=true, history=false, sampler="sobol", 
+                                with_data=false, X=nothing, Xdot=nothing)
     if method == "memoryless"
+        @assert !with_data "Memoryless method does not support user data."
         if isnothing(lifter)
             return sampling_memoryless(V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history)
         else
@@ -487,11 +518,17 @@ function sample_maxlevelsurface(V, V_dot, ns, N, state_space; Nl=0, gp=1,
         end
     elseif method == "memory"
         if isnothing(lifter)
-            return sampling_with_memory(V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history)
+            if with_data
+                @assert !isnothing(X) && !isnothing(Xdot) "User data is required."
+                return sampling_with_memory(V, V_dot, X, Xdot)
+            else
+                return sampling_with_memory(V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history)
+            end
         else
             return sampling_with_memory(V, V_dot, ns, N, Nl, gp, state_space, lifter; uniform_state_space=uniform_state_space, history=history)
         end
     elseif method == "enhanced"
+        @assert !with_data "Enhanced method does not support user data."
         if isnothing(lifter)
             return enhanced_sampling_with_memory(V, V_dot, ns, N, state_space, n_strata; history=history, sampler=sampler)
         else

@@ -6,13 +6,8 @@ Nonlinear model by Chesi
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm, readdlm
 using Kronecker
 using LinearAlgebra
-import Parameters: @with_kw
-import Random: rand, rand!
-import DifferentialEquations: solve, ODEProblem, RK4
-import HSL_jll
 
 
 ################
@@ -20,6 +15,7 @@ import HSL_jll
 ################
 using LiftAndLearn
 using LyapunovFunctionInference
+using UniqueKronecker
 const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
@@ -30,16 +26,13 @@ const LFI = LyapunovFunctionInference
 include("helper_functions/models.jl")
 include("helper_functions/integrate_models.jl")  # load this before visualization.jl
 include("helper_functions/visualization.jl")
+include("helper_functions/generate_ic.jl")
 
 
 ##########
 ## CONSTS
 ##########
-SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = false  # To reproduce the results in paper, set this to true
-SAVEDATA = false    # To reproduce the results in paper, set this to false
-FIXED_IC = true
 
 
 #################
@@ -48,7 +41,7 @@ FIXED_IC = true
 f = TrigExp()  # Get the operators
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=15,              # number of initial conditions
+    num_ic=50,              # number of initial conditions
     ti=0.0, tf=10.0,        # initial and final time
     dt=0.01,               # time step
     DS=1,                 # down-sampling
@@ -57,24 +50,8 @@ datasetting = DataSetting(
     keep_unstable=true,
     filter_tol=2.2,
 )
-if IMPORTDATA
-    global X = readdlm("scripts/ODE/data/trig_exp/X.csv", ',')
-    global Xdot = readdlm("scripts/ODE/data/trig_exp/Xdot.csv", ',')
-else
-    if FIXED_IC
-        θ = range(0, stop=2π*(1-1/datasetting.num_ic), length=datasetting.num_ic)
-        datasetting.ICs = [2.0 * [cos(θ[i]), sin(θ[i])] for i in 1:datasetting.num_ic]
-        global X, Xdot = generate_data(datasetting, f)  # Generate the data
-    else
-        global X, Xdot = generate_data(datasetting, f)  # Generate the data
-    end
-end
-
-## Save the data
-if SAVEDATA
-    writedlm("scripts/ODE/data/trig_exp/X.csv", X, ",")
-    writedlm("scripts/ODE/data/trig_exp/Xdot.csv", Xdot, ",")
-end
+datasetting.ICs, datasetting.num_ic = radial_ic(3.0, datasetting.num_ic)
+X, Xdot = generate_data(datasetting, f)  # Generate the data
 
 
 #################
@@ -90,65 +67,70 @@ hidespines!(ax, :t, :r)
 display(fig0)
 
 
-##################################################
-## Compute the Lyapunov function using NI-LyapInf
-##################################################
-lyapinf_options = LFI.NILyapInf_options(
+####################
+## LyapInf settings
+####################
+lyapinf_options = LFI.LyapInfOptions(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
-    HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.0001I(2))
+
+
+###########################
+## Infer Lyapunov function
+###########################
+P, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=1.0I(2))
 
 
 ##############################
 ## Compute the surface levels
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
 
 
 ####################################
 ## Sample the maximum level surface
 ####################################
-V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * f(x)
+V = (x) -> x' * P * x
+Vdot = (x) -> 2*x' * P * f(x)
 cstar, call, x_sample = LFI.sample_maxlevelsurface(
-    V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true, 
+    V, Vdot, 1e5, 2, (-5,5); method="memory", history=true, 
 )
+
+# V = (x) -> x' * P * x
+# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# cstar = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     with_data=true, X=X, Xdot=Xdot
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin
 println("Optimal max level surface: ", cstar)
-println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
-println("Optimal max stability radius from NI-LyapInf: ", ρstar)
+println("Non-optimized stability radius from LyapInf: ", ρmin)
+println("Optimal max stability radius from LyapInf: ", ρstar)
 
 
 ###########################################
 ## Plot surface level convergence and SoAs 
 ###########################################
-fig11 = plot_cstar_convergence(call)
-fig12 = plot_doa_results(
-    f, cstar, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
-    heatmap_lb=-1e-2, meshsize=1e-2, ax2title="NI-LyapInf",
+fig1 = plot_cstar_convergence(call)
+fig2 = plot_doa_results(
+    f, cstar, x_sample, P[1:2,1:2], Vdot, (-3,3), (-3,3);
+    heatmap_lb=-1e-2, meshsize=1e-2, ax2title="Trig-Exp",
     with_samples=false, dims="N",
-    with_training_data=true, training_data=X
+    with_training_data=false, training_data=X, with_Vdot_area=false,
+    integration_params=(
+        f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type
+    ),
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, 
+    analytical_doa=1, with_ball=false
 )
-display(fig11)
-display(fig12)
-
-
-####################################
-## Verify the DoA using Monte Carlo
-####################################
- ρmc, fig13 = verify_doa(
-    ρstar,
-    (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
-    (-3,3), 5000; M=1.0, dim=datasetting.N
-)
-display(fig13)
+display(fig1)
+display(fig2)
 
 
 ####################
@@ -156,6 +138,6 @@ display(fig13)
 ####################
 if SAVEFIG
     save("scripts/ODE/plot/trig_exp/data.png", fig0)
-    save("scripts/ODE/plot/trig_exp/nonintrusive.png", fig12)
-    save("scripts/ODE/plot/trig_exp/verify.png", fig13)
+    save("scripts/ODE/plot/trig_exp/cstar_convergence.png", fig1)
+    save("scripts/ODE/plot/trig_exp/estimated_doa_results.png", fig2)
 end

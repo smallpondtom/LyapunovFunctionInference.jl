@@ -19,8 +19,7 @@ import UniqueKronecker: kron_snapshot_matrix, unique_kron_snapshot_matrix, dupma
 import Kronecker: ⊗
 import SparseArrays: SparseMatrixCSC
 
-include("SoA/soa.jl")
-include("LyapInf/intrusive.jl")
-include("LyapInf/nonintrusive.jl")
+include("DoA/doa.jl")
+include("LyapInf/lyapinf.jl")
 
 end # module LyapunovFunctionInference

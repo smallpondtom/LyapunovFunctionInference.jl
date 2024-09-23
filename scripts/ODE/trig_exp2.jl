@@ -6,13 +6,8 @@ Nonlinear model by Chesi (original version)
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm, readdlm
 using Kronecker
 using LinearAlgebra
-import Parameters: @with_kw
-import Random: rand, rand!
-import DifferentialEquations: solve, ODEProblem, RK4
-import HSL_jll
 
 
 ################
@@ -37,11 +32,7 @@ include("helper_functions/generate_ic.jl")
 ##########
 ## CONSTS
 ##########
-SAMPLE = true
 SAVEFIG = true
-IMPORTDATA = true  # To reproduce the results in paper, set this to true
-SAVEDATA = false    # To reproduce the results in paper, set this to false
-FIXED_IC = false
 
 
 #################
@@ -59,22 +50,7 @@ datasetting = DataSetting(
     keep_unstable=true,
     filter_tol=3.0,
 )
-if IMPORTDATA
-    global X = readdlm("scripts/ODE/data/trig_exp2/X.csv", ',')
-    global Xdot = readdlm("scripts/ODE/data/trig_exp2/Xdot.csv", ',')
-else
-    if FIXED_IC
-        datasetting.ICs, datasetting.num_ic = square_ic(3.0, datasetting.num_ic, 
-                                                        length_range=(1.0, 3.0), length_step=1.0)
-    end
-    global X, Xdot = generate_data(datasetting, f)  # Generate the data
-end
-
-## Save the data
-if SAVEDATA
-    writedlm("scripts/ODE/data/trig_exp2/X.csv", X, ",")
-    writedlm("scripts/ODE/data/trig_exp2/Xdot.csv", Xdot, ",")
-end
+global X, Xdot = generate_data(datasetting, f; seed=1)  # Generate the data
 
 
 #################
@@ -90,34 +66,46 @@ hidespines!(ax, :t, :r)
 display(fig0)
 
 
-##################################################
-## Compute the Lyapunov function using NI-LyapInf
-##################################################
-lyapinf_options = LFI.NILyapInf_options(
+####################
+## LyapInf settings
+####################
+lyapinf_options = LFI.LyapInfOptions(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
-    HSL_lib_path=HSL_jll.libhsl_path,
 )
-P2, Q, cost, ∇cost = LFI.nilyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.065I(2))
+
+
+###########################
+## Infer Lyapunov function
+###########################
+# P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.065I(2))
+P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
 
 
 ##############################
 ## Compute the surface levels
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
 
 
 ####################################
 ## Sample the maximum level surface
 ####################################
-V2 = (x) -> x' * P2 * x
-Vdot2 = (x) -> 2*x' * P2 * f(x)
+V = (x) -> x' * P * x
+Vdot = (x) -> 2*x' * P * f(x)
 cstar, call, x_sample = LFI.sample_maxlevelsurface(
-    V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true, 
+    V, Vdot, 1e5, 2, (-5,5); method="memory", history=true, 
 )
+
+# V = (x) -> x' * P * x
+# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# cstar = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     with_data=true, X=X, Xdot=Xdot
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin
@@ -129,36 +117,25 @@ println("Optimal max stability radius from NILyapInf: ", ρstar)
 ###########################################
 ## Plot surface level convergence and SoAs 
 ###########################################
-fig11 = plot_cstar_convergence(call)
-fig12 = plot_doa_results(
-    f, cstar, x_sample, P2[1:2,1:2], Vdot2, (-3,3), (-3,3);
+fig1 = plot_cstar_convergence(call)
+fig2 = plot_doa_results(
+    f, cstar, x_sample, P[1:2,1:2], Vdot, (-3,3), (-3,3);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Trig-Exp Nonlinear",
     with_samples=false, dims="N", with_training_data=false, training_data=X,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.05, analytical_doa=1,
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.2, analytical_doa=1,
     with_Vdot_area=false, with_ball=false
 )
-display(fig11)
-display(fig12)
-
-
-####################################
-## Verify the DoA using Monte Carlo
-####################################
- ρmc, fig13 = verify_doa(
-    ρstar,
-    (f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type), 
-    (-3,3), 5000; M=1.0, dim=datasetting.N
-)
-display(fig13)
+display(fig1)
+display(fig2)
 
 
 ####################
 ## Save the figures
 ####################
 if SAVEFIG
-    # save("scripts/ODE/plot/trig_exp2/data.png", fig0)
-    save("scripts/ODE/plot/trig_exp2/nonintrusive.png", fig12)
-    # save("scripts/ODE/plot/trig_exp2/verify.png", fig13)
+    save("scripts/ODE/plot/trig_exp2/data.png", fig0)
+    save("scripts/ODE/plot/trig_exp2/cstar_convergence.png", fig1)
+    save("scripts/ODE/plot/trig_exp2/estimated_doa_results.png", fig2)
 end
 

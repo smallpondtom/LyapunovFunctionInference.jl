@@ -1,3 +1,7 @@
+import Parameters: @with_kw
+import DifferentialEquations: solve, ODEProblem, RK4, Tsit5
+import Random: rand, rand!, seed!
+
 @with_kw mutable struct DataSetting
     N::Int
     num_ic::Int
@@ -61,11 +65,15 @@ function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Funct
 end
 
 
-function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Function})
+function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Function}; seed=1)
     X = []
     Xdot = []
     lb, ub = datasetting.x0_bnds
     ct = 0
+
+    # random seed
+    seed!(seed)
+
     while ct < datasetting.num_ic
         if isnothing(datasetting.ICs)  # Generate random ICs
             if datasetting.N == 1

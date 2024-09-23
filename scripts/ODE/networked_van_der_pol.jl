@@ -6,14 +6,9 @@ Networked Van der Pol Oscillator Example
 ## Packages
 ##############
 using CairoMakie
-using DelimitedFiles: writedlm, readdlm
 using Distributions: Uniform
 using Kronecker
 using LinearAlgebra
-import Parameters: @with_kw
-import Random: rand, rand!, seed!
-import DifferentialEquations: solve, ODEProblem, RK4
-import HSL_jll
 
 
 ################
@@ -38,11 +33,7 @@ include("helper_functions/generate_ic.jl")
 #############
 ## CONSTANTS
 #############
-SAMPLE = true
 SAVEFIG = true
-SAVEDATA = false  
-IMPORTDATA = false 
-FIXED_IC = false
 
 
 #################
@@ -104,12 +95,6 @@ end
 datasetting.ICs = ics
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
 
-## Save the data
-if SAVEDATA
-    writedlm("./scripts/ODE/data/networked_van_der_pol/X.csv", X, ",")
-    writedlm("./scripts/ODE/data/networked_van_der_pol/Xdot.csv", Xdot, ",")
-end
-
 
 ##################################
 ## Plot the data for sanity check
@@ -134,61 +119,65 @@ end
 display(fig0)
 
 
-#########################
-## Non-Intrusive LyapInf
-#########################
-lyapinf_options = LFI.NILyapInf_options(
+####################
+## LyapInf settings
+####################
+lyapinf_options = LFI.LyapInfOptions(
     extra_iter=3,
     optimizer="SCS",
     ipopt_linear_solver="ma86",
     verbose=true,
     optimize_PandQ="P",
-    HSL_lib_path=HSL_jll.libhsl_path,
     assume_nonorthogonal=false,
 )
-P2, Q, _, _ = LFI.nilyapinf(X, Xdot, lyapinf_options; Qi=0.01I(2*N))
+
+
+###########################
+## Infer Lyapunov function
+###########################
+P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=0.01I(2*N))
 
 
 ##############################
 ## Compute the level surfaces
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
-ρskp, _ = LFI.skp_levelsurface(P2, ops.A, A2=ops.A2, dims=(1,2))
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
+ρskp, _ = LFI.skp_levelsurface(P, ops.A, A2=ops.A2, dims=(1,2))
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-cstar2, call, x_sample = zeros(N), nothing, nothing
+cstar, call, x_sample = zeros(N), nothing, nothing
 for idx in 1:N
     f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
-    V2 = (x) -> x' * P2[2idx-1:2idx,2idx-1:2idx] * x
-    Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
+    V = (x) -> x' * P[2idx-1:2idx,2idx-1:2idx] * x
+    Vdot = (x) -> 2*x' * P[2idx-1:2idx,2idx-1:2idx] * f(x)
+    cstar[idx] = LFI.sample_maxlevelsurface(
+        V, Vdot, 1e5, 2, (-1.5,1.5); method="memory", history=false,
+    )
 
-    if SAMPLE
-        cstar2[idx] = LFI.sample_maxlevelsurface(
-            V2, Vdot2, 1e5, 2, (-1.5,1.5); method="memory", history=false,
-        )
-    else
-        # This needs debugging
-        cstar2[idx] = LFI.opt_maxlevelsurface(ops, P2, (1,2,3); verbose=true)
-    end
-    @info "Optimized level surface for subsystem $(idx): $(cstar2[idx])"
+    # Use data to make completely black-box
+    Vdot = (x,xdot) -> xdot' * P[2idx-1:2idx,2idx-1:2idx] * x + x' * P[2idx-1:2idx,2idx-1:2idx] * xdot
+    cstar[idx] = LFI.sample_maxlevelsurface(
+        V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+        with_data=true, X=X[2idx-1:2idx,:], Xdot=Xdot[2idx-1:2idx,:]
+    )
+
+    @info "Optimized level surface for subsystem $(idx): $(cstar[idx])"
 end
 
 
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
-# From the array of cstar2 choose best cstar value
-cstar = 0.017
-# x11-x12
-idx = 6
+cstar = 0.017 # From the array of cstar2 choose best cstar value
+idx = 1  # Choose the subsystem to plot
 f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
-Vdot2 = (x) -> 2*x' * P2[2idx-1:2idx,2idx-1:2idx] * f(x)
+Vdot = (x) -> 2*x' * P[2idx-1:2idx,2idx-1:2idx] * f(x)
 
 fig1 = plot_doa_results(
-    f, cstar, x_sample, P2[2idx-1:2idx,2idx-1:2idx], Vdot2, (-4,4), (-4,4);
+    f, cstar, x_sample, P[2idx-1:2idx,2idx-1:2idx], Vdot, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title=L"Subsystem %$(idx): $(x_{%$(idx)1},x_{%$(idx)2})$", dims="N",
     with_samples=false, with_training_data=false, training_data=X,
     with_Vdot_area=false, with_streamplot=true, 
@@ -196,7 +185,7 @@ fig1 = plot_doa_results(
         f, datasetting.ti, datasetting.tf, 
         datasetting.dt, "N",
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.05, 
+    sample_true_doa=true, rr=0.1, sample_width=0.2, 
     analytical_doa=1, mz=10, with_ball=false, 
     with_colorbar=false, axis_labels=[L"x_{%$(idx)1}", L"x_{%$(idx)2}"]
 )
