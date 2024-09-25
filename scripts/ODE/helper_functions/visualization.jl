@@ -111,7 +111,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
          poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
          integration_params=nothing, rr=0.1, sample_width=0.1, with_colorbar=true, mz=10, 
-         axis_labels=[L"x_1", L"x_2"], with_ball=true)
+         axis_labels=[L"x_1", L"x_2"], with_ball=true, cmap=:Wistia)
     with_theme(theme_latexfonts()) do
 
         # Colorset
@@ -135,18 +135,6 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
         ypoints = yi:meshsize:yf
 
 
-        if with_Vdot_area
-            data = [Vdot([x,y]) for x=xpoints, y=ypoints]
-            hm = heatmap!(
-                ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), 
-                colormap=:hawaii, alpha=0.7, highclip=:transparent, lowclip=colorset[2]
-            )
-            if with_colorbar
-                Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) \leq 0")
-                rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
-            end
-        end
-
         # Plot the analytical DoA if provided
         if !isnothing(analytical_doa)
             # Sample the true DoA if provided
@@ -168,6 +156,25 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                 LineElement(color=colorset[5], linestyle=:solid)]
             end
         end
+
+        if with_Vdot_area
+            data = [Vdot([x,y]) for x=xpoints, y=ypoints]
+            hm = contour!(ax2, xpoints, ypoints, data, 
+                alpha=0.2, levels=[0.0], linestyle=:dash,
+                color=Makie.resample_cmap(cmap, 10)[end],
+                linewidth=5
+            )
+            # hm = heatmap!(
+            #     ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), 
+            #     # colormap=:hawaii, alpha=0.7, highclip=:transparent, lowclip=colorset[2]
+            #     colormap=:hawaii, alpha=0.7, highclip=Makie.resample_cmap(:viridis, 5)[end], lowclip=:transparent
+            # )
+            if with_colorbar
+                Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) > 0")
+                rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
+            end
+        end
+
 
 
         # Scatter plot of Monte Carlo samples
@@ -235,9 +242,12 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                         framevisible=false, labelsize=35, linewidth=5, colgap=20, patchsize=(60,35))
             else
                 if with_Vdot_area
-                    push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
-                    pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
-                    push!(elements, pol)
+                    # push!(labels, L"\frac{d\tilde{V}}{dt}>0")
+                    # pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
+                    # push!(elements, pol)
+                    push!(labels, L"\frac{d\tilde{V}}{dt}=0")
+                    ln = LineElement(color=(Makie.resample_cmap(cmap,10)[end]), linewidth=5, linestyle=:dash)
+                    push!(elements, ln)
                 end
                 Legend(fig2[2,:], elements, labels,
                         orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_colorbar ? 1 : with_ball ? 2 : 3),
@@ -252,12 +262,16 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
             else
                 if with_Vdot_area
-                    push!(labels, L"\frac{d\tilde{V}}{dt}\leq 0")
-                    pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
-                    push!(elements, pol)
+                    # push!(labels, L"\frac{d\tilde{V}}{dt}> 0")
+                    # pol = PolyElement(color=(:yellow,0.4), strokecolor=:transparent, strokewidth=1)
+                    # push!(elements, pol)
+                    push!(labels, L"\frac{d\tilde{V}}{dt}=0")
+                    ln = LineElement(color=(Makie.resample_cmap(cmap,10)[end]), linewidth=5, linestyle=:dash)
+                    push!(elements, ln)
                 end
                 Legend(fig2[2,:], elements, labels,
-                        orientation=:horizontal, tellwidth=true, tellheight=true, nbanks=(with_training_data ? 3 : with_ball ? 2 : 1), 
+                        orientation=:horizontal, tellwidth=true, tellheight=true, 
+                        nbanks=(with_training_data && with_Vdot_area ? 3 : with_ball || with_Vdot_area ? 2 : 1), 
                         framevisible=false, labelsize=35, linewidth=5, colgap=40, patchsize=(60,35))
             end
         end
@@ -1268,10 +1282,10 @@ end
 
 
 function plot_3d_crosssections(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integration_params, max_iter;
-                               meshsize=1e-2, ax2title="Domain of Attraction Estimate", dims="Q", dim=3, δ=0.1,
+                               meshsize=1e-2, ax2title="", dims="Q", dim=3, δ=0.1,
                                f=nothing)
     # Initialize the plot
-    fig = Figure(size=(1000,400))
+    fig = Figure(size=(1000,450))
 
     # Colorset
     colorset = Makie.categorical_colors(:tol_light,9)
@@ -1382,17 +1396,18 @@ function plot_3d_crosssections(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, 
     elem1 = LineElement(color=:black, linestyle=:solid, linewidth=8)
     elem2 = PolyElement(color=colorset[5], strokecolor=:transparent)
     labels = [
-        L"estimated DoA$$", 
-        L"true DoA$$", 
+        L"estimated domain of attraction$$", 
+        L"true domain of attraction$$", 
     ]
     Legend(fig[4,1:3], 
         [elem1, elem2],
         labels, orientation=:horizontal,
-        rowgap=10, labelsize=35, groupgap=60, 
+        rowgap=10, labelsize=31, groupgap=60, 
         colgap=40, patchsize=(60,35), labelhalign=:left, 
         # padding=(10.0f0, 10.0f0, 10.0f0, 10.0f0),
         framevisible=false, 
     )
+    supertitle = Label(fig[0, :], ax2title, fontsize=38)
     return fig
 end
 
@@ -1562,7 +1577,7 @@ function plot_3d_crosssections2(c_star, ρ_int, P, Vdot, xrange, yrange, zrange,
     for ax in [ax21, ax22, ax23]
         volume!(ax, xpoints, ypoints, zpoints, data, 
             algorithm=:iso, isorange=0.5, colormap=cmap,
-            colorrange=(0,0.1)
+            colorrange=(0.0,0.1)
         )
         wireframe!(ax, 
             xs, ys, zs, color=:black

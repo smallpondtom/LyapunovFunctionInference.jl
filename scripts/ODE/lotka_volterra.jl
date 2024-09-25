@@ -43,7 +43,7 @@ ops = LotkaVolterra()  # Get the operators
 # Define the data settings
 datasetting = DataSetting(
     N=2,                  # dimension
-    num_ic=30,            # number of initial conditions
+    num_ic=80,            # number of initial conditions
     ti=0.0, tf=5.0,       # initial and final time
     dt=0.01,              # time step
     DS=1,                 # down-sampling
@@ -68,13 +68,12 @@ lyapinf_options = LFI.LyapInfOptions(
     verbose=true,
     optimize_PandQ="P",
     opt_max_iter=10,
-    α=1e-5,
 )
 
 ###########################
 ## Infer Lyapunov function
 ###########################
-P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
+P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.11I(2))
 
 
 ##############################
@@ -93,10 +92,9 @@ cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
 
-# V = (x) -> x' * P * x
-# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
 # cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
 #     with_data=true, X=X, Xdot=Xdot
 # )
 
@@ -111,20 +109,20 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
-fig1 = plot_cstar_convergence(call)
-display(fig1)
+# fig1 = plot_cstar_convergence(call)
+# display(fig1)
 
 fig2 = plot_doa_results(
     ops, cstar, x_sample, P, Vdot, (-5,5), (-5,5);
-    heatmap_lb=-30, meshsize=1e-2, ax2title="Lotka-Volterra",
+    heatmap_lb=-1e-10, meshsize=1e-2, ax2title="Lotka-Volterra",
     with_samples=false, with_training_data=false, training_data=X,
     integration_params=(
         [ops.A, ops.A2u], datasetting.ti, datasetting.tf, 
         datasetting.dt, datasetting.model_type,
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.1, 
+    sample_true_doa=true, rr=0.1, sample_width=0.05, 
     analytical_doa=1, mz=10,
-    with_Vdot_area=false, with_ball=false, with_colorbar=false
+    with_Vdot_area=true, with_ball=false, with_colorbar=false
 )
 display(fig2)
 

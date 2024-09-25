@@ -77,8 +77,8 @@ ops = VanDerPol_cubic(μ)  # Get the operators
 # Define the data settings
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=10,              # number of initial conditions
-    ti=0.0, tf=30.0,        # initial and final time
+    num_ic=10,             # number of initial conditions
+    ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,                # time step
     DS=1,                   # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
@@ -91,6 +91,7 @@ datasetting = DataSetting(
 # Import or generate data depending on the constants
 datasetting.ICs, datasetting.num_ic = radial_ic(1.5, datasetting.num_ic)
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+@info "Total number of data points: $(size(X,2))"
 
 
 ####################
@@ -129,10 +130,10 @@ cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
 )
 
-# V = (x) -> x' * P * x
-# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# # Use data to make completely black-box
+# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
 # cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
 #     with_data=true, X=X, Xdot=Xdot
 # )
 
@@ -157,7 +158,7 @@ fig2 = plot_doa_results(
     with_samples=false, with_training_data=false, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
     poly_points=poly_points,
-    with_Vdot_area=false, with_streamplot=true, 
+    with_Vdot_area=true, with_streamplot=true, 
     with_colorbar=false, with_ball=false
 )
 display(fig2)

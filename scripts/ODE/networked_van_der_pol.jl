@@ -94,6 +94,7 @@ for i in 1:datasetting.num_ic
 end
 datasetting.ICs = ics
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+@info "Total number of data points: $(size(X,2))"
 
 
 ##################################
@@ -154,15 +155,15 @@ for idx in 1:N
     V = (x) -> x' * P[2idx-1:2idx,2idx-1:2idx] * x
     Vdot = (x) -> 2*x' * P[2idx-1:2idx,2idx-1:2idx] * f(x)
     cstar[idx] = LFI.sample_maxlevelsurface(
-        V, Vdot, 1e5, 2, (-1.5,1.5); method="memory", history=false,
+        V, Vdot, 1e10, 2, (-1.5,1.5); method="memoryless", history=false,
     )
 
-    # Use data to make completely black-box
-    Vdot = (x,xdot) -> xdot' * P[2idx-1:2idx,2idx-1:2idx] * x + x' * P[2idx-1:2idx,2idx-1:2idx] * xdot
-    cstar[idx] = LFI.sample_maxlevelsurface(
-        V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
-        with_data=true, X=X[2idx-1:2idx,:], Xdot=Xdot[2idx-1:2idx,:]
-    )
+    # # Use data to make completely black-box
+    # Vdot = (x,xdot) -> xdot' * P[2idx-1:2idx,2idx-1:2idx] * x + x' * P[2idx-1:2idx,2idx-1:2idx] * xdot
+    # cstar[idx] = LFI.sample_maxlevelsurface(
+    #     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+    #     with_data=true, X=X[2idx-1:2idx,:], Xdot=Xdot[2idx-1:2idx,:]
+    # )
 
     @info "Optimized level surface for subsystem $(idx): $(cstar[idx])"
 end
@@ -171,21 +172,22 @@ end
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
-cstar = 0.017 # From the array of cstar2 choose best cstar value
-idx = 1  # Choose the subsystem to plot
+idx = 10  # Choose the subsystem to plot
+cstar_ = 0.010 # From the array of cstar2 choose best cstar value
+# cstar_ = cstar[idx] # From the array of cstar2 choose best cstar value
 f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
 Vdot = (x) -> 2*x' * P[2idx-1:2idx,2idx-1:2idx] * f(x)
 
 fig1 = plot_doa_results(
-    f, cstar, x_sample, P[2idx-1:2idx,2idx-1:2idx], Vdot, (-4,4), (-4,4);
+    f, cstar_, x_sample, P[2idx-1:2idx,2idx-1:2idx], Vdot, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title=L"Subsystem %$(idx): $(x_{%$(idx)1},x_{%$(idx)2})$", dims="N",
     with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=false, with_streamplot=true, 
+    with_Vdot_area=true, with_streamplot=true, 
     integration_params=(
         f, datasetting.ti, datasetting.tf, 
         datasetting.dt, "N",
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.2, 
+    sample_true_doa=true, rr=0.1, sample_width=0.3, 
     analytical_doa=1, mz=10, with_ball=false, 
     with_colorbar=false, axis_labels=[L"x_{%$(idx)1}", L"x_{%$(idx)2}"]
 )

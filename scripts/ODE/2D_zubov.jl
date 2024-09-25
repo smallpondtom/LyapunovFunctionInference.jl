@@ -87,18 +87,18 @@ P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ##############################
 ## Optimize the level surface
 ##############################
-# V = (x) -> x' * P * x
-# Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A3u * ⊘(x,3)
-# cstar, call, x_sample = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
-# )
-
 V = (x) -> x' * P * x
-Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
-cstar = LFI.sample_maxlevelsurface(
-    V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
-    with_data=true, X=X, Xdot=Xdot
+Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A3u * ⊘(x,3)
+cstar, call, x_sample = LFI.sample_maxlevelsurface(
+    V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
+
+# V = (x) -> x' * P * x
+# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# cstar = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     with_data=true, X=X, Xdot=Xdot
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin  # optimized level surface

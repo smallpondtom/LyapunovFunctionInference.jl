@@ -54,6 +54,7 @@ datasetting = DataSetting(
 # Import or generate data depending on the constants
 datasetting.ICs, datasetting.num_ic = square_ic(4.0, datasetting.num_ic)
 X, Xdot = generate_data(datasetting, f)  # Generate the data
+@info "Total number of data points: $(size(X,2))"
 
 
 #####################
@@ -107,7 +108,7 @@ println("Optimal max stability radius from NILyapInf: ", ρstar)
 ########################################################
 ## Plot c convergence and SoAs for non-intrusive method
 ########################################################
-# fig1 = plot_cstar_convergence(call)
+fig1 = plot_cstar_convergence(call)
 fig2 = plot_doa_results(
     f, cstar, x_sample, P, Vdot, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Nonlinear Pendulum",

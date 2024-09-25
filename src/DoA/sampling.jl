@@ -148,6 +148,11 @@ function sampling_with_memory(V::Function, Vdot::Function, X::AbstractArray, Xdo
     E = [0.0]
     sizehint!(E, size(X, 2)+1)
 
+    # Shuffle the data
+    shuffled_idx = shuffle(1:size(X, 2))
+    X = X[:,shuffled_idx]
+    Xdot = Xdot[:,shuffled_idx]
+
     for (x, xdot) in zip(eachcol(X), eachcol(Xdot))
         Vdot_xi = Vdot(x, xdot)
         V_xi = V(x)

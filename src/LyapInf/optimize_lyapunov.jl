@@ -23,13 +23,12 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
     if options.assume_nonorthogonal
         X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
     else
-        XdX = xdot_kron_x(Xdot, X)  # Xdot ⊗ X  (redundant)
-        XXd = x_kron_xdot(Xdot, X)  # X ⊗ Xdot  (redundant)
-
         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
-        D2 = dupmat(n, 2)  # Duplicate matrix for quadratic terms
-        D4 = dupmat(n, 4)  # Duplicate matrix for quartic terms
+        XdX_p_XXd = circulant_kron_snapshot_matrix(Xdot, X; redundant=false)  # Xdot ⊗ X + X ⊗ Xdot  (non-redundant)
+
+        D2 = dupmat(n, 2)  # Duplication matrix for quadratic terms
+        D4 = dupmat(n, 4)  # Duplication matrix for quartic terms
     end
 
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
@@ -71,11 +70,12 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
             p = vec(P)
             q = vec(Q)
             qp = Matrix(q ⊗ p)
-            q = (q' * D2)'  # make it non-redundant
-            qp = (qp' * D4)'  # make it non-redundant
+            pT = p' * D2  # make it non-redundant and transposed
+            qT = q' * D2  # make it non-redundant and transposed
+            qpT = qp' * D4  # make it non-redundant and transposed
 
             @variable(model, Z)
-            @constraint(model, Z .== p'*(XdX + XXd) + q'*X2 - qp'*X4)
+            @constraint(model, Z .== pT*XdX_p_XXd + qT*X2 - qpT*X4)
             @objective(model, Min, sum(Z^2))
         end
 
@@ -116,10 +116,11 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
             p = vec(P)
             q = vec(Q)
             qp = Matrix(q ⊗ p)
-            q = (q' * D2)'  # make it non-redundant
-            qp = (qp' * D4)'  # make it non-redundant
+            pT = p' * D2  # make it non-redundant and transposed
+            qT = q' * D2  # make it non-redundant and transposed
+            qpT = qp' * D4  # make it non-redundant and transposed
 
-            @expression(model, inside_norm, sum((p'*(XdX + XXd) + q'*X2 - qp'*X4).^2))  
+            @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))  
             @objective(model, Min, inside_norm)
         end
 
@@ -354,29 +355,29 @@ function optimize_lyapunov(op::Operators, X::AbstractArray{T}, Q::AbstractArray{
 end
 
 
-"""
-$(SIGNATURES)
+# """
+# $(SIGNATURES)
 
-Compute the column-wise Kronecker product of Xdot and X: Xdot ⊗ X
-"""
-function xdot_kron_x(Xdot, X)
-    function vec_col(xdot, x)
-        return xdot ⊗ x
-    end
-    tmp = vec_col.(eachcol(Xdot), eachcol(X))
-    return reduce(hcat, tmp)
-end
+# Compute the column-wise Kronecker product of Xdot and X: Xdot ⊗ X
+# """
+# function xdot_kron_x(Xdot, X)
+#     function vec_col(xdot, x)
+#         return xdot ⊗ x
+#     end
+#     tmp = vec_col.(eachcol(Xdot), eachcol(X))
+#     return reduce(hcat, tmp)
+# end
 
 
-"""
-$(SIGNATURES)
+# """
+# $(SIGNATURES)
 
-Compute the column-wise Kronecker product of X and Xdot: X ⊗ Xdot
-"""
-function x_kron_xdot(Xdot, X)
-    function vec_col(x, xdot)
-        return x ⊗ xdot
-    end
-    tmp = vec_col.(eachcol(X), eachcol(Xdot))
-    return reduce(hcat, tmp)
-end
+# Compute the column-wise Kronecker product of X and Xdot: X ⊗ Xdot
+# """
+# function x_kron_xdot(Xdot, X)
+#     function vec_col(x, xdot)
+#         return x ⊗ xdot
+#     end
+#     tmp = vec_col.(eachcol(X), eachcol(Xdot))
+#     return reduce(hcat, tmp)
+# end

@@ -43,7 +43,7 @@ ops = Stable3D()  # Get the operators
 # Define the data settings
 datasetting = DataSetting(
     N=3,                  # dimension
-    num_ic=10,             # number of initial conditions
+    num_ic=5,             # number of initial conditions
     ti=0.0, tf=5.0,       # initial and final time
     dt=0.01,              # time step
     DS=1,                 # down-sampling
@@ -55,6 +55,7 @@ datasetting = DataSetting(
 
 datasetting.ICs, datasetting.num_ic = radial_ic(3.0, datasetting.num_ic, dim=3)
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+@info "Total number of data points: $(size(X,2))"
 
 
 ####################
@@ -87,19 +88,18 @@ P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=1.0I(3))
 ##############################
 ## Optimize the level surface
 ##############################
-# V = (x) -> x' * P * x
-# Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * (x ⊘ x) + 2*x' * P * ops.A3u * ⊘(x,x,x)
-# cstar, call, x_sample = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 3, (-3.0,3.0); method="memory", history=true
-# )
-
-# Use data to make completely black-box
 V = (x) -> x' * P * x
-Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
-cstar = LFI.sample_maxlevelsurface(
-    V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
-    with_data=true, X=X, Xdot=Xdot
+Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * (x ⊘ x) + 2*x' * P * ops.A3u * ⊘(x,x,x)
+cstar, call, x_sample = LFI.sample_maxlevelsurface(
+    V, Vdot, 1e5, 3, (-3.0,3.0); method="memory", history=true
 )
+
+# # Use data to make completely black-box
+# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# cstar = LFI.sample_maxlevelsurface(
+#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
+#     with_data=true, X=X, Xdot=Xdot
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin  # optimized level surface
@@ -140,7 +140,7 @@ fig = plot_3d_crosssections(
 fig = plot_3d_crosssections2(
     cstar, ρstar, P, Vdot, (-3.0,3.0), (-3.0,3.0), (-3.0,3.0),
     ([ops.A, ops.A2u, ops.A3u], datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    15000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
+    1000; meshsize=2.0e-2, ax2title=L"3D Cubic$$", dims="QC", dim=3, δ=0.1,
     f = [
         (x) -> [-x[1], -x[2] - x[1]*x[2]],
         (x) -> [-x[1], -x[2]],
@@ -151,7 +151,7 @@ fig = plot_3d_crosssections2(
         [0.0, pi, 0],
         [0.0, 1.4pi, 0.1pi],
     ],
-    cmap = :viridis
+    cmap = :Wistia
 )
 
 ####################
@@ -160,4 +160,5 @@ fig = plot_3d_crosssections2(
 if SAVEFIG
     # save("scripts/ODE/plot/3D_cubic/3d_summary_2.png", fig)
     save("scripts/ODE/plot/3D_cubic/crosssections.png", fig)
+    # save("scripts/ODE/plot/3D_cubic/crosssections_and_3d.png", fig)
 end

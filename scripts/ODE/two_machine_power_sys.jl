@@ -43,15 +43,16 @@ datasetting = DataSetting(
     N=2,                    # dimension
     num_ic=30,              # number of initial conditions
     ti=0.0, tf=20.0,        # initial and final time
-    dt=0.1,               # time step
-    DS=1,                 # down-sampling
+    dt=0.001,               # time step
+    DS=1,                   # down-sampling
     x0_bnds=(-3.0, 3.0),    # initial condition bounds
-    model_type="N",          # model type
+    model_type="N",         # model type
     keep_unstable=true,
     filter_tol=3.0,
 )
-datasetting.ICs, datasetting.num_ic = radial_ic(3.0, datasetting.num_ic, dim=2)
+datasetting.ICs, datasetting.num_ic = square_ic(3.0, datasetting.num_ic)
 X, Xdot = generate_data(datasetting, f)  # Generate the data
+@info "Total number of data points: $(size(X,2))"
 
 
 ##############################
@@ -102,18 +103,18 @@ P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
 ####################################
 ## Sample the maximum level surface
 ####################################
-# V = (x) -> x' * P * x
-# Vdot = (x) -> 2*x' * P * f(x)
-# cstar, call, x_sample = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e6, 2, (-3,3); method="memory", history=true,
-# )
-
 V = (x) -> x' * P * x
-Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
-cstar = LFI.sample_maxlevelsurface(
-    V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
-    with_data=true, X=X, Xdot=Xdot
+Vdot = (x) -> 2*x' * P * f(x)
+cstar, call, x_sample = LFI.sample_maxlevelsurface(
+    V, Vdot, 1e6, 2, (-3,3); method="memory", history=true,
 )
+
+# # Use data to make completely black-box
+# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# cstar = LFI.sample_maxlevelsurface(
+#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
+#     with_data=true, X=X, Xdot=Xdot
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin
@@ -125,11 +126,11 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 ##########################################
 ## Plot surface level convergence and SoA
 ##########################################
-# fig2 = plot_cstar_convergence(call)
+fig2 = plot_cstar_convergence(call)
 fig3 = plot_doa_results(
     f, cstar, x_sample, P[1:2,1:2], Vdot, (-3,3), (-3,3);
     heatmap_lb=-3, meshsize=1e-2, ax2title="Two Machine Power System",
-    with_samples=false, dims="N", with_Vdot_area=false,
+    with_samples=false, dims="N", with_Vdot_area=true,
     with_training_data=false, training_data=X,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
     sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, analytical_doa=1, with_ball=false

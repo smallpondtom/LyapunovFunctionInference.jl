@@ -50,7 +50,8 @@ datasetting = DataSetting(
     keep_unstable=true,
     filter_tol=3.0,
 )
-global X, Xdot = generate_data(datasetting, f; seed=1)  # Generate the data
+global X, Xdot = generate_data(datasetting, f; seed=5)  # Generate the data
+@info "Total number of data points: $(size(X,2))"
 
 
 #################
@@ -81,8 +82,7 @@ lyapinf_options = LFI.LyapInfOptions(
 ###########################
 ## Infer Lyapunov function
 ###########################
-# P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.065I(2))
-P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
+P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.01I(2))
 
 
 ##############################
@@ -100,10 +100,9 @@ cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true, 
 )
 
-# V = (x) -> x' * P * x
-# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
 # cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
 #     with_data=true, X=X, Xdot=Xdot
 # )
 
@@ -120,10 +119,10 @@ println("Optimal max stability radius from NILyapInf: ", ρstar)
 fig1 = plot_cstar_convergence(call)
 fig2 = plot_doa_results(
     f, cstar, x_sample, P[1:2,1:2], Vdot, (-3,3), (-3,3);
-    heatmap_lb=-1e5, meshsize=1e-2, ax2title="Trig-Exp Nonlinear",
+    heatmap_lb=-1e-5, meshsize=1e-2, ax2title="Trig-Exp Nonlinear",
     with_samples=false, dims="N", with_training_data=false, training_data=X,
     integration_params=(f, datasetting.ti, datasetting.tf, datasetting.dt, datasetting.model_type),
-    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.2, analytical_doa=1,
+    sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.1, analytical_doa=1,
     with_Vdot_area=false, with_ball=false
 )
 display(fig1)

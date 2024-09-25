@@ -56,7 +56,9 @@ datasetting = DataSetting(
 
 # Generate data
 datasetting.ICs, datasetting.num_ic = square_ic(5.0, datasetting.num_ic)
-X, Xdot = generate_data(datasetting, ops)  # Generate the data
+X, Xdot = generate_data(datasetting, ops; seed=15)  # Generate the data
+
+@info "Total number of data points: $(size(X,2))"
 
 ####################
 ## LyapInf settings
@@ -94,10 +96,9 @@ cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
 
-# V = (x) -> x' * P * x
-# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
+# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
 # cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
+#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
 #     with_data=true, X=X, Xdot=Xdot
 # )
 
@@ -112,8 +113,8 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 ########################################################
 ## Plot the level surface convergence and estimated DoA
 ########################################################
-# fig1 = plot_cstar_convergence(call)
-# display(fig1)
+fig1 = plot_cstar_convergence(call)
+display(fig1)
 
 fig2 = plot_doa_results(
     ops, cstar, nothing, P, Vdot, (-5,5), (-5,5);
@@ -124,7 +125,7 @@ fig2 = plot_doa_results(
         [ops.A, ops.A2u], datasetting.ti, datasetting.tf, 
         datasetting.dt, datasetting.model_type,
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.5, 
+    sample_true_doa=true, rr=0.1, sample_width=0.1, 
     analytical_doa=1, mz=10,
     with_colorbar=false, with_ball=false
 )
