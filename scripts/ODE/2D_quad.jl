@@ -92,7 +92,7 @@ P, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ##############################
 V = (x) -> x' * P * x
 Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * (x ⊘ x)
-cstar, call, x_sample = LFI.sample_maxlevelsurface(
+cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
 

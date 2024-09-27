@@ -4,14 +4,14 @@ $(SIGNATURES)
 Sample the maximum level surface of a function using memoryless algorithm in [NajafiFSM2016](@citet).
 """
 function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, 
-        state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history=false)
-    c_hat_star = Inf
+        state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history=false, initial_cstar=Inf)
+    c_hat_star = initial_cstar
     xi = zeros(N)
     if history
         chistory = zeros(Int(ns))
         xi_all = zeros(N,Int(ns))
     end
-    is_array = typeof(state_space) <: Array
+    is_array = typeof(state_space[1]) <: Union{Array,Tuple}
     for j = 1:Int(ns)
         if uniform_state_space && !is_array
             rand!(Uniform(state_space[1], state_space[2]), xi)
@@ -57,7 +57,7 @@ function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, Nl::
         chistory = zeros(Int(ns))
         xi_all = zeros(N,Int(ns))
     end
-    is_array = typeof(state_space) <: Array
+    is_array = typeof(state_space[1]) <: Union{Array,Tuple}
     for j = 1:Int(ns)
         if uniform_state_space && !is_array
             rand!(Uniform(state_space[1], state_space[2]), xi)
@@ -95,9 +95,10 @@ $(SIGNATURES)
 Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet).
 """
 function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, 
-        state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false)
-    c_underbar_star = 0
-    c_bar_star = Inf
+                              state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false,
+                              initial_cstars::AbstractArray{<:Real}=[0.0,Inf])
+    c_underbar_star = initial_cstars[1]
+    c_bar_star = initial_cstars[2]
     E = [0.0]
     sizehint!(E, Int(ns)+1)
     xi = zeros(N)
@@ -105,7 +106,7 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
         chistory = zeros(Int(ns))
         xi_all = zeros(N,Int(ns))
     end
-    is_array = typeof(state_space) <: Array
+    is_array = typeof(state_space[1]) <: Union{Array,Tuple}
     for j = 1:Int(ns)
         if uniform_state_space && !is_array
             rand!(Uniform(state_space[1], state_space[2]), xi)
@@ -136,9 +137,9 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
         end
     end
     if history
-        return c_underbar_star, chistory, xi_all
+        return c_underbar_star, c_bar_star, chistory, xi_all
     else
-        return c_underbar_star
+        return c_underbar_star, c_bar_star
     end
 end
 
@@ -191,7 +192,7 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, Nl:
         chistory = zeros(Int(ns))
         xi_all = zeros(N,Int(ns))
     end
-    is_array = typeof(state_space) <: Array
+    is_array = typeof(state_space[1]) <: Union{Array,Tuple}
     for j = 1:Int(ns)
         if uniform_state_space && !is_array
             rand!(Uniform(state_space[1], state_space[2]), xi)
@@ -245,7 +246,7 @@ Sample the maximum level surface of a function using original enhanced algorithm
   ensure a more uniform coverage of the space, which can lead to faster convergence in higher dimensions.
 """
 function enhanced_sampling_with_memory(V::Function, V_dot::Function, ns::Real, N::Int, 
-        state_space::Array, n_strata::Int; history=false, sampler="sobol")
+        state_space::Array, n_strata::Int; history=false, sampler="sobol", initial_cstars=[0.0,Inf])
     
     @assert (sampler in ["sobol", "faure", "halton", "golden"]) "Invalid sampler."
     sampler_dict = Dict(
@@ -289,8 +290,8 @@ function enhanced_sampling_with_memory(V::Function, V_dot::Function, ns::Real, N
         return lb, ub
     end
 
-    c_underbar_star = 0
-    c_bar_star = Inf
+    c_underbar_star = initial_cstars[1]
+    c_bar_star = initial_cstars[2]
     E = [0.0]
     sizehint!(E, Int(ns)+1)
 
@@ -371,7 +372,7 @@ for lifted systems.
   ensure a more uniform coverage of the space, which can lead to faster convergence in higher dimensions.
 """
 function enhanced_sampling_with_memory(V::Function, V_dot::Function, ns::Real, N::Int, Nl::Int,
-        gp::Int, state_space::Array, n_strata::Int, lifter::lifting; history=false, sampler="sobol")
+        gp::Int, state_space::Union{Array,Tuple}, n_strata::Int, lifter::lifting; history=false, sampler="sobol")
 
     @assert (sampler in ["sobol", "faure", "halton", "golden"]) "Invalid sampler."
     sampler_dict = Dict(
@@ -513,11 +514,12 @@ Sample the maximum level surface of a function using the specified method.
 function sample_maxlevelsurface(V, V_dot, ns, N, state_space; Nl=0, gp=1,
                                 n_strata=Int(2^N), method="memoryless", lifter=nothing, 
                                 uniform_state_space=true, history=false, sampler="sobol", 
-                                with_data=false, X=nothing, Xdot=nothing)
+                                with_data=false, X=nothing, Xdot=nothing, 
+                                initial_cstars=method=="memoryless" ? 0.0 : [0.0,Inf])
     if method == "memoryless"
         @assert !with_data "Memoryless method does not support user data."
         if isnothing(lifter)
-            return sampling_memoryless(V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history)
+            return sampling_memoryless(V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history, initial_cstar=initial_cstars)
         else
             return sampling_memoryless(V, V_dot, ns, N, Nl, gp, state_space, lifter; uniform_state_space=uniform_state_space, history=history)
         end
@@ -527,15 +529,21 @@ function sample_maxlevelsurface(V, V_dot, ns, N, state_space; Nl=0, gp=1,
                 @assert !isnothing(X) && !isnothing(Xdot) "User data is required."
                 return sampling_with_memory(V, V_dot, X, Xdot)
             else
-                return sampling_with_memory(V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history)
+                return sampling_with_memory( V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history, initial_cstars=initial_cstars)
             end
         else
             return sampling_with_memory(V, V_dot, ns, N, Nl, gp, state_space, lifter; uniform_state_space=uniform_state_space, history=history)
         end
     elseif method == "enhanced"
         @assert !with_data "Enhanced method does not support user data."
+        if typeof(state_space) <: Array
+            if typeof(state_space[1]) <: Union{Array,Tuple}
+            else
+                throw(ArgumentError("For the 'enhanced method', the 'state space' must be an array of arrays or tuples."))
+            end
+        end
         if isnothing(lifter)
-            return enhanced_sampling_with_memory(V, V_dot, ns, N, state_space, n_strata; history=history, sampler=sampler)
+            return enhanced_sampling_with_memory(V, V_dot, ns, N, state_space, n_strata; history=history, sampler=sampler, initial_cstars=initial_cstars)
         else
             return enhanced_sampling_with_memory(V, V_dot, ns, N, Nl, gp, state_space, n_strata, lifter; history=history, sampler=sampler)
         end

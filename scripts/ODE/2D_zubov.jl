@@ -89,16 +89,9 @@ P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ##############################
 V = (x) -> x' * P * x
 Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A3u * ⊘(x,3)
-cstar, call, x_sample = LFI.sample_maxlevelsurface(
+cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
-
-# V = (x) -> x' * P * x
-# Vdot = (x,xdot) -> xdot' * P * x + x' * P * xdot
-# cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
-#     with_data=true, X=X, Xdot=Xdot
-# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin  # optimized level surface
@@ -107,26 +100,11 @@ println("SKP stability radius: ", ρskp)
 println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
 println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 
-
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
-# fig1 = plot_cstar_convergence(call)
-# display(fig1)
-
-# fig2 = plot_doa_results(
-#     ops, cstar, x_sample, P, Vdot, (-3,3), (-3,3);
-#     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Zubov 2D", dims="C",
-#     with_samples=false, with_training_data=false, training_data=X,
-#     with_Vdot_area=false, with_streamplot=true, 
-#     integration_params=(
-#         [ops.A, ops.A3u], datasetting.ti, datasetting.tf, 
-#         datasetting.dt, datasetting.model_type,
-#     ),
-#     sample_true_doa=true, rr=0.1, with_colorbar=false, sample_width=0.2, 
-#     analytical_doa=1, mz=10, with_ball=false
-# )
-# display(fig2)
+fig1 = plot_cstar_convergence(call)
+display(fig1)
 
 x_data = vcat(
     collect(-4.0:0.05:0.20), collect(0.25:0.05:4.0), 

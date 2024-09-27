@@ -126,7 +126,7 @@ P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=2.0I(2))
 ##############################
 V = (x) -> x' * P * x
 Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A3u * ⊘(x,x,x)
-cstar, call, x_sample = LFI.sample_maxlevelsurface(
+cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
 )
 

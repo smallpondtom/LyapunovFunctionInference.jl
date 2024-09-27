@@ -1587,3 +1587,56 @@ function plot_3d_crosssections2(c_star, ρ_int, P, Vdot, xrange, yrange, zrange,
 
     return fig
 end
+
+
+function plot_all_subsystems(N, P, fs, c_star, integration_params, xrange, yrange; 
+                             num_of_cols=5, sample_width=0.1, rr=0.1, mz=10)
+    with_theme(theme_latexfonts()) do
+        fig = Figure(size=(1000,400))
+
+        # Colorset
+        colorset = Makie.categorical_colors(:tol_light,9)
+
+        for i in 1:N
+            ax = Axis(
+                fig[((i-1)÷num_of_cols)+1, ((i-1)%num_of_cols)+1],
+                aspect=DataAspect(),
+                # limits=(xrange..., yrange...)
+            )
+            
+            f = fs[i]
+            ti, tf, dt, type = integration_params
+            tmp_points = [[xi, yi] for xi in xrange[1]:sample_width:xrange[2], yi in yrange[1]:sample_width:yrange[2]]
+            for x0 in tmp_points
+                data, _, _ = integrate_model(f, x0, ti, tf, dt, type, 2)
+                # Plot the sample if it is within the true DoA
+                if norm(data[:,end], 2) <= rr
+                    scatter!(ax, data[1,1], data[2,1], color=colorset[5], label="", strokewidth=0, alpha=0.7, markersize=mz)
+                end
+            end
+
+            # Plot the Lyapunov function ellipse
+            α = range(0, 2π, length=1000)
+            Λ, V = eigen(P[2i-1:2i,2i-1:2i])
+            a = sqrt(c_star/Λ[1])
+            b = sqrt(c_star/Λ[2])
+            M(u) = [a*cos(u), b*sin(u)]    # ellipse
+            RM(u) = V * M.(u)      # rotated ellipsoid
+            xyα = reduce(hcat, RM.(α))
+            lines!(ax, xyα[1,:], xyα[2,:], label="", color=:black, linewidth=5)
+
+            # Hide spine and decorations
+            hidedecorations!(ax)
+            hidespines!(ax)
+        end
+        ln = LineElement(color=:black, linewidth=5, linestyle=:solid)
+        bd = PolyElement(color=(colorset[5],0.7), strokecolor=:transparent, strokewidth=1)
+        elements = [ln, bd]
+        labels = [L"estimated domain of attraction$$", L"true domain of attraction$$"]
+        Legend(
+            fig[end+1,:], elements, labels, orientation=:horizontal, rowgap=10, labelsize=31, 
+            groupgap=60, colgap=40, patchsize=(60,35), labelhalign=:left, framevisible=false
+        )
+        return fig
+    end
+end

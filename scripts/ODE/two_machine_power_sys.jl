@@ -109,13 +109,6 @@ cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e6, 2, (-3,3); method="memory", history=true,
 )
 
-# # Use data to make completely black-box
-# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
-# cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
-#     with_data=true, X=X, Xdot=Xdot
-# )
-
 # Print the results
 ρstar = sqrt(cstar) * ρmin
 println("Optimal max level surface: ", cstar)

@@ -92,12 +92,6 @@ cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
 
-# Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
-# cstar = LFI.sample_maxlevelsurface(
-#     V, Vdot_, 1e5, 2, (-4,4); method="memory", history=true,
-#     with_data=true, X=X, Xdot=Xdot
-# )
-
 # Print the results
 ρstar = sqrt(cstar) * ρmin  # optimized level surface
 println("Optimal max level surface: ", cstar)
@@ -109,8 +103,8 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
-# fig1 = plot_cstar_convergence(call)
-# display(fig1)
+fig1 = plot_cstar_convergence(call)
+display(fig1)
 
 fig2 = plot_doa_results(
     ops, cstar, x_sample, P, Vdot, (-5,5), (-5,5);

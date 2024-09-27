@@ -41,7 +41,7 @@ SAVEFIG = true
 #################
 # Set the parameters for networked Van der Pol oscillator
 N = 10
-rng = seed!(123)
+rng = seed!(123)  # default seed 123
 Z = rand(rng, Uniform(-0.1,0.1), N, N)
 μ = rand(rng, Uniform(0.5,2.5), N)
 
@@ -143,62 +143,76 @@ P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=0.01I(2*N))
 ## Compute the level surfaces
 ##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
-ρskp, _ = LFI.skp_levelsurface(P, ops.A, A2=ops.A2, dims=(1,2))
+ρskp, _ = LFI.skp_levelsurface(P, ops.A, A2=ops.A2, A3=ops.A3, dims=(1,2,3))
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-cstar, call, x_sample = zeros(N), nothing, nothing
-for idx in 1:N
-    f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
-    V = (x) -> x' * P[2idx-1:2idx,2idx-1:2idx] * x
-    Vdot = (x) -> 2*x' * P[2idx-1:2idx,2idx-1:2idx] * f(x)
-    cstar[idx] = LFI.sample_maxlevelsurface(
-        V, Vdot, 1e10, 2, (-1.5,1.5); method="memoryless", history=false,
+## Compute the level surface for the networked system
+cstar1, cstar2 = 0.0, Inf
+x_sample = nothing
+V = (x) -> x' * P * x
+Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * ⊘(x,2) + 2*x' * P * ops.A3u * ⊘(x,3)
+for i in 1:N
+    # Sample from entire 20D state space
+    cstar1, cstar2 = LFI.sample_maxlevelsurface(
+        V, Vdot, 1e6, 2N, (-4.0,4.0);
+        method="memory", history=false,
+        initial_cstars=[cstar1, cstar2]
     )
 
-    # # Use data to make completely black-box
-    # Vdot = (x,xdot) -> xdot' * P[2idx-1:2idx,2idx-1:2idx] * x + x' * P[2idx-1:2idx,2idx-1:2idx] * xdot
-    # cstar[idx] = LFI.sample_maxlevelsurface(
-    #     V, Vdot, 1e5, 2, (-4,4); method="memory", history=true,
-    #     with_data=true, X=X[2idx-1:2idx,:], Xdot=Xdot[2idx-1:2idx,:]
-    # )
-
-    @info "Optimized level surface for subsystem $(idx): $(cstar[idx])"
+    # Sample from the coordinate plane for subsystem i
+    cstar1, cstar2 = LFI.sample_maxlevelsurface(
+        V, Vdot, 1e6, 2N,
+        [j ∈ [2i-1,2i] ? (-1.5,1.5) : (0,eps()) for j in 1:2N]; 
+        method="memory", history=false, uniform_state_space=false,
+        initial_cstars=[cstar1, cstar2]
+    )
+    @info "Optimized level surface for subsystem $(i): $(cstar1)"
 end
-
+cstar = cstar1
 
 ####################################################################
 ## Plot level surface convergence and SoAs for non-intrusive method
 ####################################################################
 idx = 10  # Choose the subsystem to plot
-cstar_ = 0.010 # From the array of cstar2 choose best cstar value
-# cstar_ = cstar[idx] # From the array of cstar2 choose best cstar value
 f = (x) -> [-x[2], x[1] - μ[idx]*(1-x[1]^2)*x[2]]
 Vdot = (x) -> 2*x' * P[2idx-1:2idx,2idx-1:2idx] * f(x)
-
 fig1 = plot_doa_results(
-    f, cstar_, x_sample, P[2idx-1:2idx,2idx-1:2idx], Vdot, (-4,4), (-4,4);
+    f, cstar, x_sample, P[2idx-1:2idx,2idx-1:2idx], Vdot, (-4,4), (-4,4);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title=L"Subsystem %$(idx): $(x_{%$(idx)1},x_{%$(idx)2})$", dims="N",
     with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=true, with_streamplot=true, 
+    with_Vdot_area=false, with_streamplot=true, 
     integration_params=(
         f, datasetting.ti, datasetting.tf, 
         datasetting.dt, "N",
     ),
-    sample_true_doa=true, rr=0.1, sample_width=0.3, 
+    sample_true_doa=true, rr=0.1, sample_width=0.05, 
     analytical_doa=1, mz=10, with_ball=false, 
     with_colorbar=false, axis_labels=[L"x_{%$(idx)1}", L"x_{%$(idx)2}"]
 )
 display(fig1)
 
+############################################
+## Plot all estimated domain of attractions
+############################################
+fig2 = plot_all_subsystems(
+    N, P, 
+    Function[(x) -> [-x[2], x[1] - μ[i]*(1-x[1]^2)*x[2]] for i in 1:N],
+    cstar,
+    (
+        datasetting.ti, datasetting.tf, datasetting.dt, "N"
+    ), 
+    (-4,4), (-4,4); sample_width=0.05, mz=10
+)
 
 ####################
 ## Save the figures
 ####################
 if SAVEFIG
-    save("scripts/ODE/plot/networked_van_der_pol/subsystem6_20.png", fig1)
+    save("scripts/ODE/plot/networked_van_der_pol/subsystem10_20D.png", fig1)
+    save("scripts/ODE/plot/networked_van_der_pol/all_subsystems_20D.png", fig2)
 end
 
 
