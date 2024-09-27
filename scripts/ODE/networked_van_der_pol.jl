@@ -223,10 +223,6 @@ using Graphs
 using GraphMakie
 using GraphMakie.NetworkLayout
 
-for i in 1:N 
-    Ad[i,i] = 0
-end
-
 g = SimpleDiGraph(Ad)
 f, ax, p = graphplot(g;
     layout=Shell(),
