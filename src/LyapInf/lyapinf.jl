@@ -137,9 +137,15 @@ function lyapinf(
     elseif options.optimize_PandQ == "P"
         # Optimize for the P matrix
         P, Jzubov = optimize_lyapunov(X, Xdot, Q, options; Pi=Pi)
-        λ_P = eigen(P).values
+
+        if options.polynomial_order == 2
+            λ_P = eigvals(P)
+            diff_P = norm(P - P', 2)
+        else 
+            λ_P = eigvals(P[1])
+            diff_P = norm(P[1] - P[1]', 2)
+        end
         λ_P_real = real.(λ_P) 
-        diff_P = norm(P - P', 2)
 
         # Logging
         @info """[LyapInf: Optimize P only]

@@ -18,6 +18,8 @@ export LyapInfOptions
 - `HSL_lib_path::String = "none"`: Path to the HSL library
 - `is_quad::Bool = true`: If the system is quadratic
 - `is_cubic::Bool = false`: If the system is cubic
+- `assume_nonorthogonal::Bool = false`: Assume non-orthogonal x^T in the optimization
+- `polynomial_order::Int = 2`: Polynomial order of the Lyapunov function
 
 # Notes
 - The system must be either quadratic, cubic, or both.
@@ -61,6 +63,7 @@ options = LyapInfOptions(
     is_quad::Bool               = true     # If the system is quadratic
     is_cubic::Bool              = false    # If the system is cubic
     assume_nonorthogonal::Bool  = false    # Assume non-orthogonal x^T in the optimization
+    polynomial_order::Int       = 2        # Polynomial order of the Lyapunov function
 
     @assert (is_quad || is_cubic) "The system must be either quadratic, cubic, or both."
     @assert (optimize_PandQ in ["P", "joint", "alternate"]) "Optimize P and Q options are: P, joint, and alternate."

@@ -71,6 +71,7 @@ lyapinf_options = LFI.LyapInfOptions(
     verbose=true,
     optimize_PandQ="P",
     opt_max_iter=10,
+    polynomial_order=4,
 )
 
 
@@ -83,15 +84,25 @@ P, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ##############################
 ## Compute the level surfaces
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
-ρskp, _ = LFI.skp_levelsurface(P, ops.A, A2=ops.A2, dims=(1,2))
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P[1])
+# ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
+ρskp, _ = LFI.skp_levelsurface(P[1], ops.A, A2=ops.A2, dims=(1,2))
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-V = (x) -> x' * P * x
-Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * (x ⊘ x)
+# V = (x) -> x' * P * x
+# Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * (x ⊘ x)
+
+# p = 3
+# V = (x) -> x' * P[1] * x + x' * P[2] * vec(x ⊗ x)
+# Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x)) * (ops.A * x + ops.A2u * (x ⊘ x))
+
+# p = 4
+V = (x) -> x' * P[1] * x + x' * P[2] * vec(x ⊗ x) + x' * P[3] * vec(x ⊗ x ⊗ x)
+Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x) + vec(P[3])' * ⊛(1.0I(2),x,x,x)) * (ops.A * x + ops.A2u * (x ⊘ x))
+
 cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
 )
@@ -117,7 +128,7 @@ fig1 = plot_cstar_convergence(call)
 display(fig1)
 
 fig2 = plot_doa_results(
-    ops, cstar, nothing, P, Vdot, (-5,5), (-5,5);
+    ops, cstar, nothing, V, Vdot, (-5,5), (-5,5);
     heatmap_lb=-1e-10, meshsize=1e-2, ax2title="2D Quadratic",
     with_samples=false, with_training_data=false, training_data=X,
     with_Vdot_area=false, with_streamplot=true, 

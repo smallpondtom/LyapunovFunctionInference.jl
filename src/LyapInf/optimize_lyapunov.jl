@@ -23,12 +23,28 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
     if options.assume_nonorthogonal
         X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
     else
+        # Need these matrices for all polynomial_order
         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
         XdX_p_XXd = circulant_kron_snapshot_matrix(Xdot, X; redundant=false)  # Xdot ⊗ X + X ⊗ Xdot  (non-redundant)
 
         D2 = dupmat(n, 2)  # Duplication matrix for quadratic terms
         D4 = dupmat(n, 4)  # Duplication matrix for quartic terms
+
+        if options.polynomial_order == 3
+            # Third order
+            XdXX3 = circulant_kron_snapshot_matrix(Xdot, X, X; redundant=false)  # Xdot ⊛ X ⊛ X  (non-redundant)
+            D3 = dupmat(n, 3)  # Duplication matrix for cubic terms
+        elseif options.polynomial_order == 4
+            # Third order
+            XdXX3 = circulant_kron_snapshot_matrix(Xdot, X, X; redundant=false)  # Xdot ⊛ X ⊛ X  (non-redundant)
+            D3 = dupmat(n, 3)  # Duplication matrix for cubic terms
+
+            # Fourth order
+            XdXX4 = circulant_kron_snapshot_matrix(Xdot, X, X, X; redundant=false)  # Xdot ⊛ X ⊛ X ⊛ X  (non-redundant)
+        elseif options.polynomial_order > 4
+            error("Currently, only polynomial_order 2, 3, and 4 are supported.")
+        end
     end
 
     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
@@ -79,7 +95,6 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
             @objective(model, Min, sum(Z^2))
         end
 
-
         # Add constraints for positive definiteness:
         # Cholesky decomposition constraint: P = L * L'
         for i in 1:n
@@ -101,6 +116,27 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
         end
 
+        # INFO: EXPERIMENTAL
+        # Higher order Lyapunov function
+        if options.polynomial_order >= 3
+            P3 = Array{JuMP.AffExpr,2}(undef,n,n^2)
+            for i in 1:n
+                P3[i,:] = vec(@variable(model, [1:n,1:n], PSD))'
+            end
+            p3 = vec(P3)
+        end
+        if options.polynomial_order == 4
+            P4 = Array{JuMP.AffExpr,2}(undef,n,n^3)
+            for i in 1:n
+                tmp = Array{JuMP.AffExpr,2}(undef,n,n^2)
+                for j in 1:n
+                    tmp[j,:] = vec(@variable(model, [1:n,1:n], PSD))'
+                end
+                P4[i,:] = vec(tmp)'
+            end
+            p4 = vec(P4)
+        end
+
         if options.assume_nonorthogonal
             # Custom/calligraphic P matrix (for the Frobenius norm)
             PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
@@ -120,7 +156,19 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
             qT = q' * D2  # make it non-redundant and transposed
             qpT = qp' * D4  # make it non-redundant and transposed
 
-            @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))  
+            # INFO: Experimental
+            if options.polynomial_order == 3
+                p3T = p3' * D3  # make it non-redundant and transposed
+                @expression(model, inside_norm, sum((pT*XdX_p_XXd + p3T*XdXX3 + qT*X2 - qpT*X4).^2))
+            elseif options.polynomial_order == 4
+                p3T = p3' * D3  # make it non-redundant and transposed
+                p4T = p4' * D4  # make it non-redundant and transposed
+                @expression(model, inside_norm, sum((pT*XdX_p_XXd + p3T*XdXX3 + p4T*XdXX4 + qT*X2 - qpT*X4).^2))
+            else
+                @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))
+            end
+
+            # @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))  
             @objective(model, Min, inside_norm)
         end
 
@@ -131,7 +179,19 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
     end
     
     JuMP.optimize!(model)
-    P_sol = value.(P)
+    if options.polynomial_order == 2
+        P_sol = value.(P)
+    else 
+        P2 = value.(P)
+        if options.polynomial_order == 3
+            P3 = value.(P3)
+            P_sol = [P2, P3]
+        elseif options.polynomial_order == 4
+            P3 = value.(P3)
+            P4 = value.(P4)
+            P_sol = [P2, P3, P4]
+        end
+    end
     return P_sol, JuMP.objective_value(model)
 end
 

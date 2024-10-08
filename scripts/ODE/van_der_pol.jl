@@ -77,7 +77,7 @@ ops = VanDerPol_cubic(μ)  # Get the operators
 # Define the data settings
 datasetting = DataSetting(
     N=2,                    # dimension
-    num_ic=10,             # number of initial conditions
+    num_ic=20,             # number of initial conditions (originally was 10)
     ti=0.0, tf=5.0,        # initial and final time
     dt=0.01,                # time step
     DS=1,                   # down-sampling
@@ -89,8 +89,12 @@ datasetting = DataSetting(
 )
 
 # Import or generate data depending on the constants
-datasetting.ICs, datasetting.num_ic = radial_ic(1.5, datasetting.num_ic)
+datasetting.ICs, datasetting.num_ic = radial_ic(2.8, datasetting.num_ic)  # originally was 1.5
+foo, bar = generate_data(datasetting, ops)  # Generate the data
+datasetting.ICs = nothing
 X, Xdot = generate_data(datasetting, ops)  # Generate the data
+X = hcat(foo, X)
+Xdot = hcat(bar, Xdot)
 @info "Total number of data points: $(size(X,2))"
 
 
@@ -105,27 +109,38 @@ lyapinf_options = LFI.LyapInfOptions(
     optimize_PandQ="P",
     is_quad=false,
     is_cubic=true,
+    polynomial_order=4
 )
 
 
 ###########################
 ## Infer Lyapunov function
 ###########################
-P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=2.0I(2))
+P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=0.05I(2))
 
 
 ##############################
 ## Compute the level surfaces
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
-ρskp, _ = LFI.skp_levelsurface(P, ops.A, A3=ops.A3, dims=(1,3))
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P[1])
+ρskp, _ = LFI.skp_levelsurface(P[1], ops.A, A3=ops.A3, dims=(1,3))
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-V = (x) -> x' * P * x
-Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A3u * ⊘(x,x,x)
+# V = (x) -> x' * P * x
+# Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A3u * ⊘(x,x,x)
+
+# p = 3
+# V = (x) -> x' * P[1] * x + x' * P[2] * vec(x ⊗ x)
+# Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x)) * (ops.A * x + ops.A3u * ⊘(x,3))
+
+# p = 4
+V = (x) -> x' * P[1] * x + x' * P[2] * vec(x ⊗ x) + x' * P[3] * vec(x ⊗ x ⊗ x)
+Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x) + vec(P[3])' * ⊛(1.0I(2),x,x,x)) * (ops.A * x + ops.A3u * ⊘(x,3))
+
+
 cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
 )
@@ -153,7 +168,7 @@ fig1 = plot_cstar_convergence(call)
 display(fig1)
 
 fig2 = plot_doa_results(
-    ops, cstar, x_sample, P, Vdot, (-3.5,3.5), (-3.5,3.5);
+    ops, cstar, x_sample, V, Vdot, (-3.5,3.5), (-3.5,3.5);
     heatmap_lb=-1e5, meshsize=1e-2, ax2title="Van der Pol", dims="C",
     with_samples=false, with_training_data=false, training_data=X,
     analytical_doa=hcat(x_data, y_data), 
