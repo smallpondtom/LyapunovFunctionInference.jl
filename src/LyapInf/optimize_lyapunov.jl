@@ -16,6 +16,8 @@ Optimize the Lypuanov function (matrix) for black-box method.
 """
 function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArray{T}, 
         options::LyapInfOptions; Pi=nothing) where {T<:Real}
+    
+    # Housekeeping checks
     n, K = size(X)
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
@@ -26,28 +28,34 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
         # Need these matrices for all polynomial_order
         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
-        XdX_p_XXd = circulant_kron_snapshot_matrix(Xdot, X; redundant=false)  # Xdot ⊗ X + X ⊗ Xdot  (non-redundant)
-
+        C2 = circulant_kron_snapshot_matrix(Xdot, X; redundant=false)  # C2(Xdot,X) = Xdot ⊗ X + X ⊗ Xdot  (non-redundant)
         D2 = dupmat(n, 2)  # Duplication matrix for quadratic terms
         D4 = dupmat(n, 4)  # Duplication matrix for quartic terms
 
-        if options.polynomial_order == 3
-            # Third order
-            XdXX3 = circulant_kron_snapshot_matrix(Xdot, X, X; redundant=false)  # Xdot ⊛ X ⊛ X  (non-redundant)
+        if options.polynomial_order == 3  # Third order
+            X5 = unique_kron_snapshot_matrix(X, 5)  # Quintic snapshot matrix (non-redundant)
+            C3 = circulant_kron_snapshot_matrix(Xdot, X, X; redundant=false)  # C3(Xdot,X) = Xdot ⊛ X ⊛ X  (non-redundant)
             D3 = dupmat(n, 3)  # Duplication matrix for cubic terms
-        elseif options.polynomial_order == 4
-            # Third order
-            XdXX3 = circulant_kron_snapshot_matrix(Xdot, X, X; redundant=false)  # Xdot ⊛ X ⊛ X  (non-redundant)
+            D5 = dupmat(n, 5)  # Duplication matrix for quintic terms
+        elseif options.polynomial_order == 4  # Fourth order
+            X5 = unique_kron_snapshot_matrix(X, 5)  # Quintic snapshot matrix (non-redundant)
+            X6 = unique_kron_snapshot_matrix(X, 6)  # Sextic snapshot matrix (non-redundant)
+            C3 = circulant_kron_snapshot_matrix(Xdot, X, X; redundant=false)  # C3(Xdot,X) = Xdot ⊛ X ⊛ X  (non-redundant)
+            C4 = circulant_kron_snapshot_matrix(Xdot, X, X, X; redundant=false)  # C4(Xdot,X) = Xdot ⊛ X ⊛ X ⊛ X  (non-redundant)
             D3 = dupmat(n, 3)  # Duplication matrix for cubic terms
-
-            # Fourth order
-            XdXX4 = circulant_kron_snapshot_matrix(Xdot, X, X, X; redundant=false)  # Xdot ⊛ X ⊛ X ⊛ X  (non-redundant)
+            D4 = dupmat(n, 4)  # Duplication matrix for quartic terms
+            D5 = dupmat(n, 5)  # Duplication matrix for quintic terms
+            D6 = dupmat(n, 6)  # Duplication matrix for sextic terms
         elseif options.polynomial_order > 4
             error("Currently, only polynomial_order 2, 3, and 4 are supported.")
         end
     end
 
-    if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
+    if options.optimizer in ["ipopt", "Ipopt"] 
+    #=================#
+    ###### Ipopt ######
+    #=================#
+        # INFO: THE IPOPT METHOD REQUIRES UPDATE
         model = Model(Ipopt.Optimizer)
         set_optimizer_attribute(model, "max_iter", options.max_iter)
         if options.ipopt_linear_solver != "none"
@@ -102,7 +110,10 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
                 @constraint(model, P[i, j] == sum(L[i, k] * L[j, k] for k in 1:min(i, j)))
             end
         end
-    else   # SCS is okay with large objective
+    else 
+    #===============#
+    ###### SCS ######
+    #===============#
         model = Model(SCS.Optimizer)
         set_optimizer_attribute(model, "max_iters", options.max_iter)
         # Set up verbose or silent
@@ -159,22 +170,35 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
             # INFO: Experimental
             if options.polynomial_order == 3
                 p3T = p3' * D3  # make it non-redundant and transposed
-                @expression(model, inside_norm, sum((pT*XdX_p_XXd + p3T*XdXX3 + qT*X2 - qpT*X4).^2))
+                qp3 = Matrix(q ⊗ p3)
+                qp3T = qp3' * D5
+                @expression(
+                    model, inside_norm, 
+                    sum((pT*C2 + p3T*C3 + qT*X2 - qpT*X4 - qp3T*X5).^2)
+                )
             elseif options.polynomial_order == 4
                 p3T = p3' * D3  # make it non-redundant and transposed
+                qp3 = Matrix(q ⊗ p3)
+                qp3T = qp3' * D5
+
                 p4T = p4' * D4  # make it non-redundant and transposed
-                @expression(model, inside_norm, sum((pT*XdX_p_XXd + p3T*XdXX3 + p4T*XdXX4 + qT*X2 - qpT*X4).^2))
+                qp4 = Matrix(q ⊗ p4)
+                qp4T = qp4' * D6
+                @expression(
+                    model, inside_norm, 
+                    sum((pT*C2 + p3T*C3 + p4T*C4 + qT*X2 - qpT*X4 - qp3T*X5 - qp4T*X6).^2)
+                )
             else
-                @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))
+                @expression(model, inside_norm, sum((pT*C2 + qT*X2 - qpT*X4).^2))
             end
 
             # @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))  
-            @objective(model, Min, inside_norm)
+            JuMP.@objective(model, Min, inside_norm)
         end
 
         # Add a constraint to make A positive definite
         for i in 1:n
-            @constraint(model, P[i, i] >= options.α)
+            JuMP.@constraint(model, P[i, i] >= options.α)
         end
     end
     

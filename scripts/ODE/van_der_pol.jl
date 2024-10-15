@@ -142,7 +142,7 @@ Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x) + vec
 
 
 cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
-    V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
+    V, Vdot, 2e6, 2, (-3.0,3.0); method="memory", history=true
 )
 
 # # Use data to make completely black-box

@@ -188,7 +188,7 @@ end
 
 
 function lyapinf(
-    op::Operators,  # Linear and Quadratic operators
+    op::Operators,  # Polynomial Operators
     X::AbstractArray{T},  # state trajectory data
     options::LyapInfOptions;   # Options for the optimization
     Pi=nothing,  # Initial P matrix for the optimization

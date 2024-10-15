@@ -127,7 +127,7 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
         elseif Vdot_xi >= 0 && V_xi < c_bar_star
             c_bar_star = V_xi
             if c_underbar_star >= c_bar_star
-                c_underbar_star = maximum(filter(c -> c < c_bar_star, E))
+                c_underbar_star = maximum(filter(c -> c < c_bar_star, E); init=c_underbar_star)
             end
         end
 
