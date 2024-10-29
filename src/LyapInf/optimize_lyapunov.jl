@@ -219,6 +219,127 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
     return P_sol, JuMP.objective_value(model)
 end
 
+# function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::AbstractArray{T}, 
+#         options::LyapInfOptions; Pi=nothing) where {T<:Real}
+#     n, K = size(X)
+#     @assert n < K "The number of states must be less than the number of time steps."
+#     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
+
+#     if options.assume_nonorthogonal
+#         X3 = unique_kron_snapshot_matrix(X, 3)  # Cubic snapshot matrix (non-redundant)
+#     else
+#         X2 = unique_kron_snapshot_matrix(X, 2)  # Quadratic snapshot matrix (non-redundant)
+#         X4 = unique_kron_snapshot_matrix(X, 4)  # Quartic snapshot matrix (non-redundant)
+#         XdX_p_XXd = circulant_kron_snapshot_matrix(Xdot, X; redundant=false)  # Xdot ⊗ X + X ⊗ Xdot  (non-redundant)
+
+#         D2 = dupmat(n, 2)  # Duplication matrix for quadratic terms
+#         D4 = dupmat(n, 4)  # Duplication matrix for quartic terms
+#     end
+
+#     if options.optimizer in ["ipopt", "Ipopt"]  # Ipopt prefers constraints
+#         model = Model(Ipopt.Optimizer)
+#         set_optimizer_attribute(model, "max_iter", options.max_iter)
+#         if options.ipopt_linear_solver != "none"
+#             if options.HSL_lib_path != "none"
+#                 set_attribute(model, "hsllib", options.HSL_lib_path)
+#             end
+#             set_attribute(model, "linear_solver", options.ipopt_linear_solver)
+#         end
+#         # Set up verbose or silent
+#         if !options.verbose
+#             set_silent(model)
+#         end 
+#         set_string_names_on_creation(model, false)
+
+#         @variable(model, P[1:n, 1:n], Symmetric)
+#         @variable(model, Ld[1:n, 1:n] >= 0, Symmetric)  # Lower triangular matrix
+#         L = LinearAlgebra.LowerTriangular(Ld)
+#         if !isnothing(Pi)
+#             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
+#         end
+
+#         # Custom/calligraphic P matrix (for the Frobenius norm)
+#         if options.assume_nonorthogonal
+#             PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+#             p = vec(P)
+#             for j = 1:n
+#                 PP[j,n^2*(j-1)+1:n^2*j] .= p
+#             end
+#             PP = eliminate(PP,3)  # convert to non-redundant
+
+#             @variable(model, Z[1:n, 1:K])
+#             @constraint(model, Z .== 2.0*P*Xdot + Q*X - Q*PP*X3)
+#             @objective(model, Min, sum(Z.^2))
+#         else
+#             # Vectorized components
+#             p = vec(P)
+#             q = vec(Q)
+#             qp = Matrix(q ⊗ p)
+#             pT = p' * D2  # make it non-redundant and transposed
+#             qT = q' * D2  # make it non-redundant and transposed
+#             qpT = qp' * D4  # make it non-redundant and transposed
+
+#             @variable(model, Z)
+#             @constraint(model, Z .== pT*XdX_p_XXd + qT*X2 - qpT*X4)
+#             @objective(model, Min, sum(Z^2))
+#         end
+
+
+#         # Add constraints for positive definiteness:
+#         # Cholesky decomposition constraint: P = L * L'
+#         for i in 1:n
+#             for j in 1:n
+#                 @constraint(model, P[i, j] == sum(L[i, k] * L[j, k] for k in 1:min(i, j)))
+#             end
+#         end
+#     else   # SCS is okay with large objective
+#         model = Model(SCS.Optimizer)
+#         set_optimizer_attribute(model, "max_iters", options.max_iter)
+#         # Set up verbose or silent
+#         if !options.verbose
+#             set_silent(model)
+#         end 
+#         set_string_names_on_creation(model, false)
+
+#         @variable(model, P[1:n, 1:n], PSD)
+#         if !isnothing(Pi)
+#             set_start_value.(P, Pi)  # set initial guess for the quadratic P matrix
+#         end
+
+#         if options.assume_nonorthogonal
+#             # Custom/calligraphic P matrix (for the Frobenius norm)
+#             PP = SparseMatrixCSC{JuMP.VariableRef,Int64}(undef, n, n^3)
+#             p = vec(P)
+#             for j = 1:n
+#                 PP[j,n^2*(j-1)+1:n^2*j] .= p
+#             end
+#             PP = eliminate(PP,3)  # convert to non-redundant
+
+#             @expression(model, inside_norm, sum((2.0*P*Xdot + Q*X - Q*PP*X3).^2))  
+#             @objective(model, Min, inside_norm)
+#         else
+#             p = vec(P)
+#             q = vec(Q)
+#             qp = Matrix(q ⊗ p)
+#             pT = p' * D2  # make it non-redundant and transposed
+#             qT = q' * D2  # make it non-redundant and transposed
+#             qpT = qp' * D4  # make it non-redundant and transposed
+
+#             @expression(model, inside_norm, sum((pT*XdX_p_XXd + qT*X2 - qpT*X4).^2))  
+#             @objective(model, Min, inside_norm)
+#         end
+
+#         # Add a constraint to make A positive definite
+#         for i in 1:n
+#             @constraint(model, P[i, i] >= options.α)
+#         end
+#     end
+    
+#     JuMP.optimize!(model)
+#     P_sol = value.(P)
+#     return P_sol, JuMP.objective_value(model)
+# end
+
 
 
 function optimize_lyapunov(op::Operators, X::AbstractArray{T}, Q::AbstractArray{T}, 

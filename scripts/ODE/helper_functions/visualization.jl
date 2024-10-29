@@ -11,7 +11,7 @@ function plot_cstar_convergence(c_all)
     return fig1
 end
 
-function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
+function plot_doa_results1(ops, c_star, x_sample, P, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
          poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
@@ -185,7 +185,7 @@ function plot_doa_results(ops, c_star, x_sample, P, Vdot, xrange, yrange;
 end
 
 
-function plot_doa_results(ops, c_star, x_sample, V, Vdot, xrange, yrange;
+function plot_doa_results2(ops, c_star, x_sample, V, Vdot, xrange, yrange;
          heatmap_lb=-100, meshsize=1e-3, ax2title="Domain of Attraction Estimate", dims="Q",
          with_samples=true, with_training_data=false, training_data=[], analytical_doa=nothing,
          poly_points=[], with_Vdot_area=true, with_streamplot=true, sample_true_doa=false, 
@@ -236,6 +236,26 @@ function plot_doa_results(ops, c_star, x_sample, V, Vdot, xrange, yrange;
             end
         end
 
+        # if with_Vdot_area
+        #     for Vdoti in Vdot
+        #         data = [Vdoti([x,y]) for x=xpoints, y=ypoints]
+        #         hm = contour!(ax2, xpoints, ypoints, data, 
+        #             alpha=0.2, levels=[0.0], linestyle=:dash,
+        #             color=Makie.resample_cmap(cmap, 10)[end],
+        #             linewidth=5
+        #         )
+        #         # hm = heatmap!(
+        #         #     ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), 
+        #         #     # colormap=:hawaii, alpha=0.7, highclip=:transparent, lowclip=colorset[2]
+        #         #     colormap=:hawaii, alpha=0.7, highclip=Makie.resample_cmap(:viridis, 5)[end], lowclip=:transparent
+        #         # )
+        #         if with_colorbar
+        #             Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) > 0")
+        #             rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
+        #         end
+        #     end
+        # end
+
         if with_Vdot_area
             data = [Vdot([x,y]) for x=xpoints, y=ypoints]
             hm = contour!(ax2, xpoints, ypoints, data, 
@@ -243,11 +263,6 @@ function plot_doa_results(ops, c_star, x_sample, V, Vdot, xrange, yrange;
                 color=Makie.resample_cmap(cmap, 10)[end],
                 linewidth=5
             )
-            # hm = heatmap!(
-            #     ax2, xpoints, ypoints, data, colorrange=(heatmap_lb,0), 
-            #     # colormap=:hawaii, alpha=0.7, highclip=:transparent, lowclip=colorset[2]
-            #     colormap=:hawaii, alpha=0.7, highclip=Makie.resample_cmap(:viridis, 5)[end], lowclip=:transparent
-            # )
             if with_colorbar
                 Colorbar(fig2[:, end+1], hm, label=L"\dot{V}(x) > 0")
                 rowsize!(fig2.layout, 1, ax2.scene.viewport[].widths[2])
@@ -261,7 +276,18 @@ function plot_doa_results(ops, c_star, x_sample, V, Vdot, xrange, yrange;
             scatter!(ax2, x_sample[1,:], x_sample[2,:], color=:red, alpha=0.6)
         end
 
+        # # Plot the Lyapunov function
+        # l1 = nothing
+        # for (i,Vi) in enumerate(V)
+        #     tmp = [Vi([x,y]) for x=xpoints, y=ypoints]
+        #     ct = contour!(ax2, xpoints, ypoints, tmp, levels=[c_star[i]], color=:black, linewidth=5)
+        #     if i == 1 
+        #         l1 = LineElement(color=:black, linestyle=:solid, linewidth=5)
+        #     end
+        # end
+
         # Plot the Lyapunov function
+        l1 = nothing
         tmp = [V([x,y]) for x=xpoints, y=ypoints]
         ct = contour!(ax2, xpoints, ypoints, tmp, levels=[c_star], color=:black, linewidth=5)
         l1 = LineElement(color=:black, linestyle=:solid, linewidth=5)
@@ -565,7 +591,8 @@ function plot_3d_crosssections(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, 
                                meshsize=1e-2, ax2title="", dims="Q", dim=3, δ=0.1,
                                f=nothing)
     # Initialize the plot
-    fig = Figure(size=(1000,450))
+    # fig = Figure(size=(1000,450))
+    fig = Figure(size=(450,1000))
 
     # Colorset
     colorset = Makie.categorical_colors(:tol_light,9)
@@ -589,6 +616,24 @@ function plot_3d_crosssections(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, 
         limits=(yrange..., zrange...),
         aspect=DataAspect()
     )
+    # ax11 = Axis(fig[1,1:3],
+    #     xlabel=L"x_1", ylabel=L"x_2",
+    #     xlabelsize=30, ylabelsize=30,
+    #     limits=(xrange..., yrange...),
+    #     aspect=DataAspect()
+    # )
+    # ax12 = Axis(fig[2,1:3],
+    #     xlabel=L"x_1", ylabel=L"x_3",
+    #     xlabelsize=30, ylabelsize=30,
+    #     limits=(xrange..., zrange...),
+    #     aspect=DataAspect()
+    # )
+    # ax13 = Axis(fig[3,1:3],
+    #     xlabel=L"x_2", ylabel=L"x_3",
+    #     xlabelsize=30, ylabelsize=30,
+    #     limits=(yrange..., zrange...),
+    #     aspect=DataAspect()
+    # )
 
     #####################
     # Details of 3D plot 

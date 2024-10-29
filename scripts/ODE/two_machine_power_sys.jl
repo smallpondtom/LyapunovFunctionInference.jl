@@ -91,23 +91,47 @@ lyapinf_options = LFI.LyapInfOptions(
 ###########################
 ## Infer Lyapunov function
 ###########################
-P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
+# p = 2
+P2, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
+
+# p = 3
+# lyapinf_options.polynomial_order = 3
+# P3, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
+
+# p = 4
+# lyapinf_options.polynomial_order = 4
+# P4, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=0.1I(2))
 
 
 ##############################
 ## Compute the surface levels
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
 
 
 ####################################
 ## Sample the maximum level surface
 ####################################
-V = (x) -> x' * P * x
-Vdot = (x) -> 2*x' * P * f(x)
+# p = 2
+V = (x) -> x' * P2 * x
+Vdot = (x) -> 2*x' * P2 * f(x)
 cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e6, 2, (-3,3); method="memory", history=true,
 )
+
+# p = 3
+# V = (x) -> x' * P3[1] * x + x' * P3[2] * vec(x ⊗ x)
+# Vdot = (x) -> (vec(P3[1])' * ⊛(1.0I(2),x) + vec(P3[2])' * ⊛(1.0I(2),x,x)) * f(x)
+# cstar, call, x_sample = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
+# )
+
+# p = 4
+# V = (x) -> x' * P4[1] * x + x' * P4[2] * vec(x ⊗ x) + x' * P4[3] * vec(x ⊗ x ⊗ x)
+# Vdot = (x) -> (vec(P4[1])' * ⊛(1.0I(2),x) + vec(P4[2])' * ⊛(1.0I(2),x,x) + vec(P4[3])' * ⊛(1.0I(2),x,x,x)) * f(x)
+# cstar, call, x_sample = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
+# )
 
 # Print the results
 ρstar = sqrt(cstar) * ρmin
@@ -120,8 +144,8 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 ## Plot surface level convergence and SoA
 ##########################################
 fig2 = plot_cstar_convergence(call)
-fig3 = plot_doa_results(
-    f, cstar, x_sample, P[1:2,1:2], Vdot, (-3,3), (-3,3);
+fig3 = plot_doa_results2(
+    f, cstar, x_sample, V, Vdot, (-3,3), (-3,3);
     heatmap_lb=-3, meshsize=1e-2, ax2title="Two Machine Power System",
     with_samples=false, dims="N", with_Vdot_area=true,
     with_training_data=false, training_data=X,

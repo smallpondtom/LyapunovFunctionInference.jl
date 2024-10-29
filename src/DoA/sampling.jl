@@ -89,16 +89,64 @@ function sampling_memoryless(V::Function, Vdot::Function, ns::Real, N::Int, Nl::
 end
 
 
-"""
-$(SIGNATURES)
+# """
+# $(SIGNATURES)
 
-Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet).
-"""
+# Sample the maximum level surface of a function using memory algorithm in [NajafiFSM2016](@citet).
+# """
+# function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, 
+#                               state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false,
+#                               initial_cstars::AbstractArray{<:Real}=[0.0,Inf])
+#     c_underbar_star = initial_cstars[1]
+#     c_bar_star = initial_cstars[2]
+#     E = [0.0]
+#     sizehint!(E, Int(ns)+1)
+#     xi = zeros(N)
+#     if history
+#         chistory = zeros(Int(ns))
+#         xi_all = zeros(N,Int(ns))
+#     end
+#     is_array = typeof(state_space[1]) <: Union{Array,Tuple}
+#     for j = 1:Int(ns)
+#         if uniform_state_space && !is_array
+#             rand!(Uniform(state_space[1], state_space[2]), xi)
+#         else
+#             @inbounds for i = 1:N
+#                 xi[i] = rand(Uniform(state_space[i][1], state_space[i][2]))
+#             end
+#         end
+
+#         Vdot_xi = Vdot(xi)
+#         V_xi = V(xi)
+
+#         if Vdot_xi < 0 && V_xi < c_bar_star
+#             push!(E, V_xi)
+#             if V_xi > c_underbar_star
+#                 c_underbar_star = V_xi
+#             end
+#         elseif Vdot_xi >= 0 && V_xi < c_bar_star
+#             c_bar_star = V_xi
+#             if c_underbar_star >= c_bar_star
+#                 c_underbar_star = maximum(filter(c -> c < c_bar_star, E); init=c_underbar_star)
+#             end
+#         end
+
+#         if history
+#             xi_all[:,j] = xi
+#             chistory[j] += c_underbar_star
+#         end
+#     end
+#     if history
+#         return c_underbar_star, c_bar_star, chistory, xi_all
+#     else
+#         return c_underbar_star, c_bar_star
+#     end
+# end
+
 function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int, 
-                              state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false,
-                              initial_cstars::AbstractArray{<:Real}=[0.0,Inf])
-    c_underbar_star = initial_cstars[1]
-    c_bar_star = initial_cstars[2]
+        state_space::Union{Array,Tuple}; uniform_state_space::Bool=true, history::Bool=false)
+    c_underbar_star = 0
+    c_bar_star = Inf
     E = [0.0]
     sizehint!(E, Int(ns)+1)
     xi = zeros(N)
@@ -106,7 +154,7 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
         chistory = zeros(Int(ns))
         xi_all = zeros(N,Int(ns))
     end
-    is_array = typeof(state_space[1]) <: Union{Array,Tuple}
+    is_array = typeof(state_space) <: Array
     for j = 1:Int(ns)
         if uniform_state_space && !is_array
             rand!(Uniform(state_space[1], state_space[2]), xi)
@@ -127,7 +175,11 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
         elseif Vdot_xi >= 0 && V_xi < c_bar_star
             c_bar_star = V_xi
             if c_underbar_star >= c_bar_star
-                c_underbar_star = maximum(filter(c -> c < c_bar_star, E); init=c_underbar_star)
+                tmp = filter(c -> c < c_bar_star, E)
+                if !isempty(tmp)
+                    c_underbar_star = maximum(tmp)
+                end
+                # c_underbar_star = maximum(filter(c -> c < c_bar_star, E))
             end
         end
 
@@ -137,9 +189,9 @@ function sampling_with_memory(V::Function, Vdot::Function, ns::Real, N::Int,
         end
     end
     if history
-        return c_underbar_star, c_bar_star, chistory, xi_all
+        return c_underbar_star, chistory, xi_all
     else
-        return c_underbar_star, c_bar_star
+        return c_underbar_star
     end
 end
 
@@ -529,7 +581,8 @@ function sample_maxlevelsurface(V, V_dot, ns, N, state_space; Nl=0, gp=1,
                 @assert !isnothing(X) && !isnothing(Xdot) "User data is required."
                 return sampling_with_memory(V, V_dot, X, Xdot)
             else
-                return sampling_with_memory( V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history, initial_cstars=initial_cstars)
+                # return sampling_with_memory( V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history, initial_cstars=initial_cstars)
+                return sampling_with_memory( V, V_dot, ns, N, state_space; uniform_state_space=uniform_state_space, history=history)
             end
         else
             return sampling_with_memory(V, V_dot, ns, N, Nl, gp, state_space, lifter; uniform_state_space=uniform_state_space, history=history)

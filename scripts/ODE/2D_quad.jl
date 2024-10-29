@@ -71,41 +71,55 @@ lyapinf_options = LFI.LyapInfOptions(
     verbose=true,
     optimize_PandQ="P",
     opt_max_iter=10,
-    polynomial_order=4,
+    polynomial_order=2,
 )
-
 
 ###########################
 ## Infer Lyapunov function
 ###########################
-P, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+# quad
+P2, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 
+# ## cubic
+# lyapinf_options.polynomial_order = 3
+# P3, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
+
+# ## quartic
+# lyapinf_options.polynomial_order = 4
+# P4, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2), Qi=5.0I(2))
 
 ##############################
 ## Compute the level surfaces
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P[1])
-# ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
-ρskp, _ = LFI.skp_levelsurface(P[1], ops.A, A2=ops.A2, dims=(1,2))
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
+ρskp, _ = LFI.skp_levelsurface(P, ops.A, A2=ops.A2, dims=(1,2))
 
 
 ##############################
 ## Optimize the level surface
 ##############################
-# V = (x) -> x' * P * x
-# Vdot = (x) -> 2*x' * P * ops.A * x + 2*x' * P * ops.A2u * (x ⊘ x)
+V2 = (x) -> x' * P2 * x
+Vdot2 = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A2u * (x ⊘ x)
 
-# p = 3
-# V = (x) -> x' * P[1] * x + x' * P[2] * vec(x ⊗ x)
-# Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x)) * (ops.A * x + ops.A2u * (x ⊘ x))
-
-# p = 4
-V = (x) -> x' * P[1] * x + x' * P[2] * vec(x ⊗ x) + x' * P[3] * vec(x ⊗ x ⊗ x)
-Vdot = (x) -> (vec(P[1])' * ⊛(1.0I(2),x) + vec(P[2])' * ⊛(1.0I(2),x,x) + vec(P[3])' * ⊛(1.0I(2),x,x,x)) * (ops.A * x + ops.A2u * (x ⊘ x))
-
-cstar, _, call, x_sample = LFI.sample_maxlevelsurface(
-    V, Vdot, 1e5, 2, (-5,5); method="memory", history=true,
+cstar2, call, x_sample = LFI.sample_maxlevelsurface(
+    V2, Vdot2, 1e5, 2, (-5,5); method="memory", history=true,
 )
+
+# ## p = 3
+# V3 = (x) -> x' * P3[1] * x + x' * P3[2] * vec(x ⊗ x)
+# Vdot3 = (x) -> (vec(P3[1])' * ⊛(1.0I(2),x) + vec(P3[2])' * ⊛(1.0I(2),x,x)) * (ops.A * x + ops.A2u * (x ⊘ x))
+
+# cstar3, call, x_sample = LFI.sample_maxlevelsurface(
+#     V3, Vdot3, 1e5, 2, (-5,5); method="memory", history=true,
+# )
+
+# ## p = 4
+# V4 = (x) -> x' * P4[1] * x + x' * P4[2] * vec(x ⊗ x) + x' * P4[3] * vec(x ⊗ x ⊗ x)
+# Vdot4 = (x) -> (vec(P4[1])' * ⊛(1.0I(2),x) + vec(P4[2])' * ⊛(1.0I(2),x,x) + vec(P4[3])' * ⊛(1.0I(2),x,x,x)) * (ops.A * x + ops.A2u * (x ⊘ x))
+
+# cstar4, call, x_sample = LFI.sample_maxlevelsurface(
+#     V4, Vdot4, 1e6, 2, (-5,5); method="memory", history=true,
+# )
 
 # Vdot_ = (x,xdot) -> xdot' * P * x + x' * P * xdot
 # cstar = LFI.sample_maxlevelsurface(
@@ -120,6 +134,9 @@ println("SKP stability radius: ", ρskp)
 println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
 println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 
+# V = [V2, V3, V4]
+# Vdot = [Vdot2, Vdot3, Vdot4]
+# cstar = [cstar2, cstar3, cstar4]
 
 ########################################################
 ## Plot the level surface convergence and estimated DoA
@@ -127,11 +144,11 @@ println("Optimal max stability radius from NI-LyapInf: ", ρstar)
 fig1 = plot_cstar_convergence(call)
 display(fig1)
 
-fig2 = plot_doa_results(
-    ops, cstar, nothing, V, Vdot, (-5,5), (-5,5);
+fig2 = plot_doa_results1(
+    ops, cstar2, nothing, P2, Vdot2, (-5,5), (-5,5);
     heatmap_lb=-1e-10, meshsize=1e-2, ax2title="2D Quadratic",
     with_samples=false, with_training_data=false, training_data=X,
-    with_Vdot_area=false, with_streamplot=true, 
+    with_Vdot_area=true, with_streamplot=true, 
     integration_params=(
         [ops.A, ops.A2u], datasetting.ti, datasetting.tf, 
         datasetting.dt, datasetting.model_type,
