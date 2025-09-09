@@ -117,11 +117,11 @@ lyapinf_options = LFI.LyapInfOptions(
 ## Infer Lyapunov function
 ###########################
 # Quadratic
-# P2, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=2.0I(2))
+P2, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=2.0I(2))
 
-## Cubic
-lyapinf_options.polynomial_order = 3
-P3, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=0.45I(2))
+# ## Cubic
+# lyapinf_options.polynomial_order = 3
+# P3, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=0.45I(2))
 
 ## Quartic
 # lyapinf_options.polynomial_order = 4
@@ -139,19 +139,19 @@ P3, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=0.45I(2))
 ## Optimize the level surface
 ##############################
 # P = 2
-# V = (x) -> x' * P2 * x
-# Vdot = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A3u * ⊘(x,x,x)
+V = (x) -> x' * P2 * x
+Vdot = (x) -> 2*x' * P2 * ops.A * x + 2*x' * P2 * ops.A3u * ⊘(x,x,x)
 
-# cstar, call, x_sample = LFI.sample_maxlevelsurface(
-#     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
-# )
-
-# p = 3
-V = (x) -> x' * P3[1] * x + x' * P3[2] * vec(x ⊗ x)
-Vdot = (x) -> (vec(P3[1])' * ⊛(1.0I(2),x) + vec(P3[2])' * ⊛(1.0I(2),x,x)) * (ops.A * x + ops.A3u * ⊘(x,3))
 cstar, call, x_sample = LFI.sample_maxlevelsurface(
     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
 )
+
+# # p = 3
+# V = (x) -> x' * P3[1] * x + x' * P3[2] * vec(x ⊗ x)
+# Vdot = (x) -> (vec(P3[1])' * ⊛(1.0I(2),x) + vec(P3[2])' * ⊛(1.0I(2),x,x)) * (ops.A * x + ops.A3u * ⊘(x,3))
+# cstar, call, x_sample = LFI.sample_maxlevelsurface(
+#     V, Vdot, 1e5, 2, (-3.0,3.0); method="memory", history=true
+# )
 
 ## p = 4
 # V = (x) -> x' * P4[1] * x + x' * P4[2] * vec(x ⊗ x) + x' * P4[3] * vec(x ⊗ x ⊗ x)

@@ -28,13 +28,6 @@ include("helper_functions/integrate_models.jl")  # load this before visualizatio
 include("helper_functions/visualization.jl")
 include("helper_functions/generate_ic.jl")
 
-
-#############
-## CONSTANTS
-#############
-SAVEFIG = true
-
-
 #################
 ## Generate Data
 #################

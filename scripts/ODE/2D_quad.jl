@@ -32,7 +32,7 @@ include("helper_functions/generate_ic.jl")
 #############
 ## CONSTANTS
 #############
-SAVEFIG = true
+SAVEFIG = false
 
 
 #################
@@ -91,8 +91,8 @@ P2, Q, cost, ∇cost = LFI.lyapinf(X, Xdot, lyapinf_options; Pi=1.0I(2))
 ##############################
 ## Compute the level surfaces
 ##############################
-ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
-ρskp, _ = LFI.skp_levelsurface(P, ops.A, A2=ops.A2, dims=(1,2))
+ρmin, ρmax = LFI.minmax_ellipsoid_radius(P2)
+ρskp, _ = LFI.skp_levelsurface(P2, ops.A, A2=ops.A2, dims=(1,2))
 
 
 ##############################
@@ -128,8 +128,8 @@ cstar2, call, x_sample = LFI.sample_maxlevelsurface(
 # )
 
 # Print the results
-ρstar = sqrt(cstar) * ρmin  # optimized level surface
-println("Optimal max level surface: ", cstar)
+ρstar = sqrt(cstar2) * ρmin  # optimized level surface
+println("Optimal max level surface: ", cstar2)
 println("SKP stability radius: ", ρskp)
 println("Non-optimized stability radius from NI-LyapInf: ", ρmin)
 println("Optimal max stability radius from NI-LyapInf: ", ρstar)
