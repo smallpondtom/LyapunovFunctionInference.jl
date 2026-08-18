@@ -1,7 +1,6 @@
 """
-A function to sample from a special kind of Gaussian random field.
+    A function to sample from a special kind of Gaussian random field.
 """
-
 mutable struct GRF
     τ::Real
     α::Real
@@ -10,9 +9,9 @@ end
 
 
 """
-Generate a Karhunen-Loève Gaussian random field.
+    Generate a Karhunen-Loève Gaussian random field.
 """
-function KLGRF(; τ::Real=1.0, α::Real=1.0, BC::String="P")
+function KLGRF(; τ::Real=1.0, α::Real=1.0, BC::String="P")::GRF
     # 'P': Periodic
     # 'HD': Homogeneous Dirichlet
     # 'HN': Homogeneous Neumann
@@ -21,7 +20,10 @@ function KLGRF(; τ::Real=1.0, α::Real=1.0, BC::String="P")
 end
 
 
-
+"""
+    Generate the eigenvalues of the covariance operator for the GRF based on the 
+    specified boundary conditions.
+"""
 function gen_eigenvalues(τ::Real, α::Real, L::Real, BC::String)::Function
     if BC == "P"
         λi = (i) -> sqrt(τ^(2*α-1) * (4 * i^2 * π^2 / L^2 + τ^2)^(-α))
@@ -34,6 +36,10 @@ function gen_eigenvalues(τ::Real, α::Real, L::Real, BC::String)::Function
 end
 
 
+"""
+    Generate the eigenvectors of the covariance operator for the GRF based on 
+    the specified boundary conditions.
+"""
 function gen_eigenvectors(x::Array{<:Real}, L::Real, BC::String)
     if BC == "P"
         ϕ2im1 = (i) -> sqrt(2/L) * sin.(2 * i * π * x / L) 
@@ -51,6 +57,9 @@ function gen_eigenvectors(x::Array{<:Real}, L::Real, BC::String)
 end
 
 
+"""
+    Sample from the GRF using the Karhunen-Loève expansion.
+"""
 function (grf::GRF)(x::Array{<:Real}, N::Int, L::Real, σ2::Real=1.0)::Array{Float64}
     σ = sqrt(σ2)
     if grf.BC == "P"
