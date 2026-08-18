@@ -1,39 +1,22 @@
-"""
-Zubov's 1D System Example
-"""
+# Zubov's 1D system example
 
-##############
 ## Packages
-##############
 using CairoMakie
 using Kronecker
 using LinearAlgebra
-
-
-################
-## My modules
-################
-using LiftAndLearn
 using LyapunovFunctionInference
 using UniqueKronecker
-const LnL = LiftAndLearn
 const LFI = LyapunovFunctionInference
 
-
-################
-## My functions
-################ 
+## Helper functions
 include("helper_functions/models.jl")
 include("helper_functions/integrate_models.jl")  # load this before visualization.jl
 include("helper_functions/visualization.jl")
 include("helper_functions/generate_ic.jl")
+include("helper_functions/routines.jl")
 
-#################
-## Generate Data
-#################
+## Generate data
 ops = Zubov1D()  # Get the operators
-
-# Define the data settings
 datasetting = DataSetting(
     N=1,                  # dimension
     num_ic=16,            # number of initial conditions
@@ -46,39 +29,16 @@ datasetting = DataSetting(
     filter_tol=2,
     approx_derivative=false,
 )
-
-# Import or generate data depending on the constants
 datasetting.ICs = range(datasetting.x0_bnds..., length=datasetting.num_ic)
-global X, Xdot = generate_data(datasetting, ops)  # Generate the data
+X, Xdot = generate_data(datasetting, ops)
 
-###################
-## LyapInf Options
-###################
-lyapinf_options = LFI.LyapInfOptions(
-    extra_iter=3,
-    optimizer="SCS",
-    ipopt_linear_solver="ma86",
-    verbose=true,
-    optimize_PandQ="P",
-    opt_max_iter=10,
-)
+## Infer Lyapunov function
+P, Q, _, _ = infer_lyapunov(X, Xdot; Qi=2.0I(1), opt_max_iter=10, extra_iter=3)
 
-
-###########
-## LyapInf
-###########
-P, Q, _, _ = LFI.lyapinf(X, Xdot, lyapinf_options; Qi=2.0I(1))
-
-
-##############################
 ## Compute the level surfaces
-##############################
 ρmin, ρmax = LFI.minmax_ellipsoid_radius(P)
-ρskp, _ = LFI.skp_levelsurface(P, [ops.A], A3=[ops.A3], dims=(1,3))
+ρskp, _ = LFI.skp_levelsurface(P, [ops.A], A3=[ops.A3], dims=(1, 3))
 
-
-###########
-## Result 
-###########
+## Results
 println("Analytical Lyapunov matrix P: ", 1.0I(1))
 println("Inferred Lyapunov matrix P: ", P)

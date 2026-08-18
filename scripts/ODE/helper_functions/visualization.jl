@@ -428,7 +428,7 @@ function plot_combine_3d(c_star, ρ_int, P, Vdot, xrange, yrange, zrange, integr
     # Heatmap to show area where Vdot > 0
     data = [Vdot([x,y,z]) for x=xpoints, y=ypoints, z=zpoints]
     data = data .* (data .>= 0)
-    volume!(ax2, xpoints, ypoints, zpoints, data, 
+    volume!(ax2, (xi, xf), (yi, yf), (zi, zf), data, 
         algorithm=:iso, isorange=0.5, colormap=:hsv,
         colorrange=(0,0.01)
     )
@@ -900,7 +900,7 @@ function plot_3d_crosssections2(c_star, ρ_int, P, Vdot, xrange, yrange, zrange,
     u, v = range(0, 2π, length=20), range(0, π, length=20)
     xs, ys, zs = [[p[i] for p in RM.(u, v')] for i in 1:3]
     for ax in [ax21, ax22, ax23]
-        volume!(ax, xpoints, ypoints, zpoints, data, 
+        volume!(ax, (xi, xf), (yi, yf), (zi, zf), data, 
             algorithm=:iso, isorange=0.5, colormap=cmap,
             colorrange=(0.0,0.1)
         )
@@ -957,11 +957,74 @@ function plot_all_subsystems(N, P, fs, c_star, integration_params, xrange, yrang
         ln = LineElement(color=:black, linewidth=5, linestyle=:solid)
         bd = PolyElement(color=(colorset[5],0.7), strokecolor=:transparent, strokewidth=1)
         elements = [ln, bd]
-        labels = [L"estimated domain of attraction$$", L"true domain of attraction$$"]
+        labels = [L"estimated stability region$$", L"true stability region$$"]
         Legend(
             fig[end+1,:], elements, labels, orientation=:horizontal, rowgap=10, labelsize=31, 
             groupgap=60, colgap=40, patchsize=(60,35), labelhalign=:left, framevisible=false
         )
+        return fig
+    end
+end
+
+# Plot several estimated DoAs side-by-side in a single row (one axis per
+# Lyapunov function level set V(x) = c*)
+function plot_doa_grid(ops, c_stars, Vs, xrange, yrange;
+        titles=fill("", length(Vs)), meshsize=1e-2, dims="Q",
+        analytical_doa=nothing, poly_points=[], with_streamplot=true,
+        axis_labels=[L"s_1", L"s_2"], panel_size=420)
+    with_theme(theme_latexfonts()) do
+        n = length(Vs)
+        colorset = Makie.categorical_colors(:tol_light, 9)
+        fig = Figure(size=(panel_size * n + 60, panel_size + 250), fontsize=35)
+        xi, xf = xrange[1], xrange[2]
+        yi, yf = yrange[1], yrange[2]
+        xpoints = xi:meshsize:xf
+        ypoints = yi:meshsize:yf
+
+        bd = nothing
+        for (i, (V, c_star)) in enumerate(zip(Vs, c_stars))
+            ax = Axis(fig[1, i],
+                title=titles[i],
+                xlabel=axis_labels[1],
+                ylabel=axis_labels[2],
+                aspect=DataAspect(),
+                limits=(xrange..., yrange...)
+            )
+            i > 1 && hideydecorations!(ax, ticks=false, grid=false)
+
+            # Plot the analytical DoA if provided
+            if !isnothing(analytical_doa)
+                lines!(ax, analytical_doa[:, 1], analytical_doa[:, 2],
+                       color=colorset[5], linestyle=:solid, linewidth=3)
+                poly!(ax, Point2f[poly_points...], color=(colorset[5], 0.7), strokecolor=:transparent)
+                bd = [PolyElement(color=(colorset[5], 0.7), strokecolor=:transparent, strokewidth=1),
+                      LineElement(color=colorset[5], linestyle=:solid)]
+            end
+
+            # Vector field of state trajectories
+            if with_streamplot
+                fdyn(x) = dims == "Q" ? Point2f( (ops.A*x + ops.A2u*(x ⊘ x)) ) : (
+                    (dims == "C") ? Point2f( (ops.A*x + ops.A3u*⊘(x,x,x)) ) : (
+                    (dims == "QC") ? Point2f( (ops.A*x + ops.A2u*(x ⊘ x) + ops.A3u*⊘(x,x,x)) ) : Point2f(ops(x)))
+                )
+                streamplot!(ax, fdyn, xi..xf, yi..yf, arrow_size=10, colormap=:gray1,
+                            alpha=0.4, gridsize=(32, 32, 32))
+            end
+
+            # Estimated DoA: level set V(x) = c*
+            data = [V([x, y]) for x = xpoints, y = ypoints]
+            contour!(ax, xpoints, ypoints, data, levels=[c_star], color=:black, linewidth=4)
+        end
+
+        elements = Any[LineElement(color=:black, linestyle=:solid, linewidth=4)]
+        labels = Any[L"estimated stability region$$"]
+        if !isnothing(analytical_doa)
+            push!(elements, bd)
+            push!(labels, L"true stability region$$")
+        end
+        Legend(fig[2, :], elements, labels,
+               orientation=:horizontal, tellwidth=false, tellheight=true,
+               framevisible=false, labelsize=40, colgap=40, patchsize=(50, 30))
         return fig
     end
 end

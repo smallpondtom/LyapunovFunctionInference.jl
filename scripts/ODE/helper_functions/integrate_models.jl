@@ -65,7 +65,7 @@ function integrate_model(ops::Union{AbstractArray{<:AbstractArray{<:Real}},Funct
 end
 
 
-function generate_data(datasetting::DataSetting, ops::Union{LnL.Operators, Function}; seed=1)
+function generate_data(datasetting::DataSetting, ops::Union{Operators, Function}; seed=1)
     X = []
     Xdot = []
     lb, ub = datasetting.x0_bnds

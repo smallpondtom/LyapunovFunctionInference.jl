@@ -3,7 +3,7 @@ function Zubov1D()
     A = -1.0
     G = 1.0
     E = 1.0
-    return LnL.Operators(A=A, A3u=E, A3=G)
+    return Operators(A=A, A3u=E, A3=G)
 end
 
 
@@ -11,7 +11,7 @@ function Zubov2D()
     A = [-1.0 0.0; 0.0 -1.0]
     G = UniqueKronecker.makeCubicOp(2, [(1,1,2,1)], [2.0])
     E = UniqueKronecker.eliminate(G,3)
-    return LnL.Operators(A=A, A3u=E, A3=G)
+    return Operators(A=A, A3u=E, A3=G)
 end
 
 
@@ -20,7 +20,7 @@ function Quad2D()
     A = [-2.0 0.0; 0.0 -1.0]
     H = UniqueKronecker.makeQuadOp(2, [(1,2,1), (1,2,2)], [1.0, 1.0])
     F = UniqueKronecker.eliminate(H,2)
-    return LnL.Operators(A=A, A2u=F, A2=H)
+    return Operators(A=A, A2u=F, A2=H)
 end
 
 
@@ -32,7 +32,7 @@ function LotkaVolterra()
     A[2,1] = 3.0
     H = UniqueKronecker.makeQuadOp(2, [(1,1,1), (1,2,1), (1,2,2)], [-0.5, -0.5, 1.0])
     F = UniqueKronecker.eliminate(H,2)
-    return LnL.Operators(A=A, A2u=F, A2=H)
+    return Operators(A=A, A2u=F, A2=H)
 end
 
 
@@ -44,7 +44,7 @@ function VanDerPol_cubic(μ::Real)
     A[2,2] = -μ
     G = UniqueKronecker.makeCubicOp(2, [(1,1,2,2)], [μ])
     E = UniqueKronecker.eliminate(G,3)
-    return LnL.Operators(A=A, A3u=E, A3=G)
+    return Operators(A=A, A3u=E, A3=G)
 end
 
 # Van der Pol oscillator (quadratic)
@@ -55,7 +55,7 @@ function VanDerPol_quadratic()
     A[2,2] = -0.5
     H = UniqueKronecker.makeQuadOp(2, [(1,2,2), (2,2,2)], [-0.5, -0.1])
     F = UniqueKronecker.eliminate(H,2)
-    return LnL.Operators(A=A, A2u=F, A2=H)
+    return Operators(A=A, A2u=F, A2=H)
 end
 
 # Stable 3D 
@@ -63,7 +63,7 @@ function Stable3D()
     A = -1.0I(3)
     H = UniqueKronecker.makeQuadOp(3, [(1,2,2)], [1.0])
     G = UniqueKronecker.makeCubicOp(3, [(2,3,3,1)], [1.0])
-    return LnL.Operators(A=A, A2=H, A3=G, A2u=UniqueKronecker.eliminate(H,2), A3u=UniqueKronecker.eliminate(G,3))
+    return Operators(A=A, A2=H, A3=G, A2u=UniqueKronecker.eliminate(H,2), A3u=UniqueKronecker.eliminate(G,3))
 end
 
 
@@ -77,7 +77,7 @@ function Stable3D2()
          (3,1,1,3), (3,2,2,3), (3,3,3,3)], 
         [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
     )
-    return LnL.Operators(A=A, A3=G, A3u=UniqueKronecker.eliminate(G,3))
+    return Operators(A=A, A3=G, A3u=UniqueKronecker.eliminate(G,3))
 end
 
 
@@ -145,7 +145,7 @@ function Synthetic10D()
     val = [-0.1,-0.1,0.1,0.1]
     H = UniqueKronecker.makeQuadOp(10, idx, val)
     F = UniqueKronecker.eliminate(H,2)
-    return LnL.Operators(A=A, A2u=F, A2=H)
+    return Operators(A=A, A2u=F, A2=H)
 end
 
 
@@ -186,7 +186,7 @@ function NetworkedVanDerPol(μ::AbstractArray{<:Real,1}, Z::AbstractArray{<:Real
     F = UniqueKronecker.eliminate(H,2)
     G = UniqueKronecker.makeCubicOp(2N, cube[:idx], cube[:val])
     E = UniqueKronecker.eliminate(G,3)
-    return LnL.Operators(A=A, A2u=F, A2=H, A3u=E, A3=G)
+    return Operators(A=A, A2u=F, A2=H, A3u=E, A3=G)
 end
 
 
