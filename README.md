@@ -23,7 +23,7 @@ Clone this repository and try the examples in `scripts` folder.
 > julia --project="./scripts" scripts/ODE/2D_quad.jl
 ```
 
-<!-- ### Citing this work
+### Citing this work
 If you have used this method or code for your research, we would be grateful if you could cite us using the following BibTex:
 
 ```
@@ -35,9 +35,7 @@ If you have used this method or code for your research, we would be grateful if 
   month = jan,
   publisher = {{American Institute of Aeronautics and Astronautics}},
   address = {Orlando, FL},
-  doi = {},
-  urldate = {2026-03-30},
-  isbn = {},
+  doi = {10.2514/6.2026-1617},
   langid = {english}
 }
-``` -->
+```
