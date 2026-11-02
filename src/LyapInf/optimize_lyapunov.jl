@@ -37,6 +37,12 @@ function optimize_lyapunov(X::AbstractArray{T}, Xdot::AbstractArray{T}, Q::Abstr
     @assert n < K "The number of states must be less than the number of time steps."
     @assert size(Xdot) == size(X) "The state trajectory and its derivative must have the same size."
 
+    # Manifold-optimization solvers (log barrier or SPD parametrization), see optimize_lyapunov_manopt.jl
+    if options.optimizer in ["manopt", "Manopt"]
+        P_m, cost_m, _ = optimize_lyapunov_manopt(X, Xdot, Q, options; Pi=Pi)
+        return P_m, cost_m
+    end
+
     # Legacy formulation assuming non-orthogonal residual weighting (quadratic ansatz only)
     if options.assume_nonorthogonal
         @assert options.polynomial_order == 2 "The nonorthogonal formulation only supports the quadratic (degree-2) Lyapunov ansatz."

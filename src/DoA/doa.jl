@@ -1,6 +1,8 @@
 include("skp_levelsurface.jl")
 include("sampling.jl")
 include("optimize.jl")
+include("certificate.jl")
+include("ray_sampling.jl")
 
 export minmax_ellipsoid_radius
 export sample_maxlevelsurface

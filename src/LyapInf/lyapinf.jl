@@ -3,6 +3,7 @@ export lyapinf
 include("options.jl")
 include("sos_basis.jl")
 include("optimize_lyapunov.jl")
+include("optimize_lyapunov_manopt.jl")
 include("optimize_auxiliary.jl")
 include("optimize_both.jl")
 
