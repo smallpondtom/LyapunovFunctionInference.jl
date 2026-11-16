@@ -176,5 +176,6 @@ for r in RS, est in estimates[r]
     @info "r = $r, degree $(est.order)" γ = est.γ cstar = est.cstar fraction = est.fraction inscribed_radius = inscribed_radius(est, r)
 end
 
-## Plots, from the saved data
+## Quadratic (SKP) reference and plots, from the saved data
+include("skp_reference.jl")
 include("plot_lyapinf_rom.jl")

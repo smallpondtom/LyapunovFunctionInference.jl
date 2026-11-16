@@ -1,15 +1,18 @@
 """
 Figures of the SH23 LyapInf experiment, drawn from the files that
-`lyapinf_rom.jl` saves in data/ (and `plane_truths.jl` in data/planes/), so
+`lyapinf_rom.jl` saves in data/ (`plane_truths.jl` in data/planes/, and
+`skp_reference.jl` the quadratic SKP levels), so
 that the plots can be changed without rerunning the experiment: the
 cross-sections of the estimates with the reference regions of the ROM and of
-the FOM on the (q₁, q₂) plane, on planes that only the larger ROMs have, and
+the FOM on the (q₁, q₂) plane, each with the ellipse of the quadratic (SKP
+norm-bound) estimate of the ROM, computed from the quadratic function and
+the same on the panels of every degree (purple, "Quadratic estimate"), on planes that only the larger ROMs have, and
 on every coordinate plane of every ROM, and the threshold
 amplitudes of centered wave packets. Mirrors scripts/nagumo/plot_lyapinf_rom.jl,
 with the planes derived from the reduced dimensions in data/summary.csv
 instead of fixed to r = 5 and 9.
 
-Run from the repository root, after `lyapinf_rom.jl` and `plane_truths.jl`:
+Run from the repository root, after `lyapinf_rom.jl`, `plane_truths.jl` and `skp_reference.jl`:
     julia --project=scripts scripts/swifthohenberg/plot_lyapinf_rom.jl
 """
 
@@ -52,6 +55,18 @@ end
 estimates = Dict(r => [load_estimate(r, Int(d), c) for (rr, d, c) in zip(table["r"], table["degree"], table["cstar"]) if Int(rr) == r]
                  for r in RS)
 
+# Quadratic (SKP) estimate of every ROM (skp_reference.jl): the ellipse {q' P q < c} of the quadratic function, one per r,
+# drawn on the panels of every degree
+skp_table = read_columns(joinpath(DATADIR, "skp_reference.csv"))
+"SKP level set `(P, cstar)` of the quadratic estimate of the ROM of dimension r, in the coordinates q."
+function skp_set(r)
+    P2 = first(est for est in estimates[r] if est.order == 2).P
+    k = findfirst(i -> Int(skp_table["r"][i]) == r, eachindex(skp_table["r"]))
+    return (P=P2 ./ R^2, cstar=skp_table["cstar_skp"][k])
+end
+skp = Dict(r => skp_set(r) for r in RS)
+estimates = Dict(r => [merge(est, (skp=skp[r],)) for est in estimates[r]] for r in RS)
+
 grid = vec(readdlm(joinpath(DATADIR, "plane_grid.csv"), ','))
 load_mask(name) = (grid, grid, Matrix{Float64}(readdlm(joinpath(DATADIR, name), ',')) .== 1)
 truths_rom = Dict(r => load_mask("plane_truth_rom_r$(r).csv") for r in RS)
@@ -62,15 +77,17 @@ widths = amplitudes["width"]
 Astar_fom = amplitudes["fom"]
 Astar_rom = Dict(r => amplitudes["rom_r$(r)"] for r in RS)
 A_cert = Dict(r => Dict(est.order => amplitudes["cert_r$(r)_degree$(est.order)"] for est in estimates[r]) for r in RS)
+skp_amplitudes = read_columns(joinpath(DATADIR, "skp_amplitudes.csv"))
+A_skp = Dict(r => skp_amplitudes["skp_r$(r)"] for r in RS)
 
 ## Cross-sections on the (q₁, q₂) plane: one row per degree, one column per r
 "Row of the estimate grid for the ROM of dimension r on the plane `p`, with the reference regions `rom` and `fom`."
 plane_row(r, p, rom, fom) = (f=q -> rom_rhs(roms[r])(plane_embedding(p, r)(q...))[[p...]],
-                             embed=plane_embedding(p, r), truth=rom, truth2=fom)
+                             embed=plane_embedding(p, r), plane=p, truth=rom, truth2=fom)
 FOM_LABEL = L"FOM stability region$$"
 
 rows = [plane_row(r, plane, truths_rom[r], truths_fom[r]) for r in RS]
-fig = plot_estimate_grid(rows, [estimates[r] for r in RS]; title=TITLE, transpose=true,
+fig = plot_estimate_grid(rows, [estimates[r] for r in RS]; transpose=true,
                          row_titles=[L"r = %$r" for r in RS], column_titles=[DEGREE_TITLES[est.order] for est in estimates[first(RS)]],
                          lims=(-R, R), labels=(L"q_%$(plane[1])", L"q_%$(plane[2])"), truth2_label=FOM_LABEL)
 save(joinpath(PLOTDIR, "$(PREFIX)_cross_sections.png"), fig; px_per_unit=3)
@@ -112,7 +129,8 @@ if isfile(joinpath(PLANEDIR, "grid.csv"))
         panel_size = r <= 6 ? 300 : 260
         fig = plot_plane_grid(rom_rhs(roms[r]), estimates[r], [load_plane("rom", r, p) for p in ps], ps, r;
                               title=L"SH23 OpInf ROM, $r = %$r$", lims=(-R, R), labels=[qlabel(i) for i in 1:r], ncols,
-                              truths2=[load_plane("fom", r, p) for p in ps], truth2_label=FOM_LABEL, vdot=true, panel_size, labelsize=36)
+                              truths2=[load_plane("fom", r, p) for p in ps], truth2_label=FOM_LABEL, vdot=true, skp=skp[r],
+                              panel_size, labelsize=36)
         save(joinpath(PLOTDIR, "$(PREFIX)_cross_sections_all_r$(r).png"), fig; px_per_unit=2)
     end
 end
@@ -122,7 +140,6 @@ end
 function plot_threshold_amplitudes()
     with_theme(theme_latexfonts()) do
         fig = Figure(fontsize=35)
-        Label(fig[1, 1:length(RS)], "Threshold amplitude of wave packets", fontsize=42, font=:bold)
         for (k, r) in enumerate(RS)
             ax = Axis(fig[2, k], title=L"r = %$r", xlabel=L"envelope width $w$", ylabel=k == 1 ? L"amplitude $A$" : "",
                       xlabelsize=AXIS_LABEL_SIZE, ylabelsize=AXIS_LABEL_SIZE, width=420, height=420)
@@ -133,10 +150,12 @@ function plot_threshold_amplitudes()
                 lines!(ax, widths, A_cert[r][est.order], color=:black, linewidth=4,
                        linestyle=DEGREE_STYLES[est.order], label=DEGREE_LABELS[est.order])
             end
+            lines!(ax, widths, A_skp[r], color=QUADRATIC_COLOR, linewidth=4, label=L"Quadratic SKP estimate$$")
             ylims!(ax, 0, 1.1 * maximum(Astar_fom))
         end
         Legend(fig[3, 1:length(RS)], first(contents(fig[2, 1])), orientation=:horizontal, nbanks=1, framevisible=false,
                labelsize=34, colgap=30, patchsize=(50, 30))
+        trim!(fig.layout)
         resize_to_layout!(fig)
         return fig
     end

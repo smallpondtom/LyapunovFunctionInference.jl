@@ -397,6 +397,29 @@ function inscribed_radius(est, n; ndir=2000, seed=0)
 end
 
 """
+    skp_level(P, op, R) → (P=Pq, cstar, radius)
+
+Norm-bound level of Sawant, Kramer and Peherstorfer (SKP, `LFI.skp_levelsurface`
+with `published=false`, the certified bound) for the quadratic SOS Lyapunov
+function with Gram matrix `P` in the coordinates x = q/R (the bound is derived
+for quadratic functions only): the leading n × n block P₁₁ of `P` (all of it
+for a quadratic function) defines
+V₂(q) = (q/R)' P₁₁ (q/R), and the bound gives the sublevel set
+{q : q' Pq q < cstar}, Pq = P₁₁/R², on which V̇₂ < 0 for the quadratic-cubic
+ROM `op` with non-redundant operators `A2u`, `A3u`, and the radius of the
+largest ball inside it. The non-redundant operators are expanded to their
+symmetric redundant forms, whose spectral norms give the tightest bound of
+this kind.
+"""
+function skp_level(P, op, R)
+    n = size(op.A, 1)
+    Pq = Matrix(P[1:n, 1:n]) ./ R^2
+    redundant(Au, p) = Matrix(Au * LFI.elimat(n, p) * LFI.symmtzrmat(n, p))
+    ρ, c = LFI.skp_levelsurface(Pq, Matrix(op.A); A2=redundant(op.A2u, 2), A3=redundant(op.A3u, 3), dims=(1, 2, 3))
+    return (P=Pq, cstar=c, radius=ρ)
+end
+
+"""
     write_sweep(path, estimates)
 
 Save the γ sweeps of several estimates (one per degree) to a CSV file.
