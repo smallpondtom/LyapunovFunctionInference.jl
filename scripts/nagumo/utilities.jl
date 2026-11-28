@@ -302,7 +302,7 @@ function plot_spectral_decay(S, rs, err; rmark, kmax=40, height=300)
         scatterlines!(ax1, k, S[k] ./ S[1], color=:black, markersize=14, linewidth=3.5)
         vlines!(ax1, [rmark], linestyle=:dash, color=:gray, linewidth=2)
 
-        ax2 = Axis(fig[1, 2], xlabel=L"reduced dimension $r$", ylabel=L"relative state error$$",
+        ax2 = Axis(fig[1, 2], xlabel=L"reduced dimension $r$", ylabel=L"mean relative state error$$",
                    yscale=log10, xticks=collect(rs), width=480, height=height)
         styles = [("projection", :black, :dot, :circle),
                   ("intrusive test", :gray, :solid, :rect),

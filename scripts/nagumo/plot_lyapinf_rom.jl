@@ -4,7 +4,7 @@ Figures of the Nagumo LyapInf experiment, drawn from the files that
 `skp_reference.jl` the quadratic SKP levels), so
 that the plots can be changed without rerunning the experiment: the
 cross-sections of the estimates with the reference regions of the ROM and of
-the FOM on the (q₁, q₂) plane, each with the ellipse of the quadratic (SKP
+the FOM on the (x̂₁, x̂₂) plane, each with the ellipse of the quadratic (SKP
 norm-bound) estimate of the ROM, computed from the quadratic function and
 the same on the panels of every degree (purple, "Quadratic estimate"), on planes that only the larger ROMs have, and
 on every coordinate plane of the r = 5 and r = 9 ROMs, and the threshold
@@ -77,7 +77,7 @@ A_cert = Dict(r => Dict(est.order => amplitudes["cert_r$(r)_degree$(est.order)"]
 skp_amplitudes = read_columns(joinpath(DATADIR, "skp_amplitudes.csv"))
 A_skp = Dict(r => skp_amplitudes["skp_r$(r)"] for r in RS)
 
-## Cross-sections on the (q₁, q₂) plane: one row per degree, one column per r
+## Cross-sections on the (x̂₁, x̂₂) plane: one row per degree, one column per r
 "Row of the estimate grid for the ROM of dimension r on the plane `p`, with the reference regions `rom` and `fom`."
 plane_row(r, p, rom, fom) = (f=q -> rom_rhs(roms[r])(plane_embedding(p, r)(q...))[[p...]],
                              embed=plane_embedding(p, r), plane=p, truth=rom, truth2=fom)
@@ -86,7 +86,7 @@ FOM_LABEL = L"FOM stability region$$"
 rows = [plane_row(r, plane, truths_rom[r], truths_fom[r]) for r in RS]
 fig = plot_estimate_grid(rows, [estimates[r] for r in RS]; transpose=true,
                          row_titles=[L"r = %$r" for r in RS], column_titles=[DEGREE_TITLES[est.order] for est in estimates[first(RS)]],
-                         lims=(-R, R), labels=(L"q_%$(plane[1])", L"q_%$(plane[2])"), truth2_label=FOM_LABEL)
+                         lims=(-R, R), labels=(L"\hat{x}_%$(plane[1])", L"\hat{x}_%$(plane[2])"), truth2_label=FOM_LABEL)
 save(joinpath(PLOTDIR, "nagumo_cross_sections.png"), fig; px_per_unit=3)
 save(joinpath(PLOTDIR, "nagumo_cross_sections.pdf"), fig)
 
@@ -95,25 +95,25 @@ if isfile(joinpath(PLANEDIR, "grid.csv"))
     pgrid = vec(readdlm(joinpath(PLANEDIR, "grid.csv"), ','))
     load_plane(name, r, (i, j)) = (pgrid, pgrid, Matrix{Float64}(readdlm(joinpath(PLANEDIR, "plane_truth_$(name)_r$(r)_q$(i)q$(j).csv"), ',')) .== 1)
     all_planes(r) = [(i, j) for i in 1:r for j in i+1:r]
-    qlabel(i) = L"q_%$i"
+    xlabel_hat(i) = L"\hat{x}_%$i"
 
-    # The (q₁, q₅) plane, which only the r = 5 and r = 9 ROMs have
+    # The (x̂₁, x̂₅) plane, which only the r = 5 and r = 9 ROMs have
     p = (1, 5)
     rs = filter(r -> r >= p[2], RS)
     rows = [plane_row(r, p, load_plane("rom", r, p), load_plane("fom", r, p)) for r in rs]
     fig = plot_estimate_grid(rows, [estimates[r] for r in rs]; title="Nagumo OpInf ROMs",
                              row_titles=[L"r = %$r" for r in rs], column_titles=[DEGREE_TITLES[est.order] for est in estimates[first(rs)]],
-                             lims=(-R, R), labels=(qlabel(p[1]), qlabel(p[2])), truth2_label=FOM_LABEL)
+                             lims=(-R, R), labels=(xlabel_hat(p[1]), xlabel_hat(p[2])), truth2_label=FOM_LABEL)
     save(joinpath(PLOTDIR, "nagumo_cross_sections_q1q5.png"), fig; px_per_unit=3)
 
-    # Two planes through q₉, which only the r = 9 ROM has
+    # Two planes through x̂₉, which only the r = 9 ROM has
     r = maximum(RS)
     ps = [(1, r), (2, r)]
     rows = [plane_row(r, p, load_plane("rom", r, p), load_plane("fom", r, p)) for p in ps]
     fig = plot_estimate_grid(rows, [estimates[r] for _ in ps]; title=L"Nagumo OpInf ROM, $r = %$r$",
-                             row_titles=[L"(q_%$(p[1]), q_%$(p[2]))" for p in ps],
+                             row_titles=[L"(\hat{x}_%$(p[1]), \hat{x}_%$(p[2]))" for p in ps],
                              column_titles=[DEGREE_TITLES[est.order] for est in estimates[r]],
-                             lims=(-R, R), labels=[(qlabel(p[1]), qlabel(p[2])) for p in ps], truth2_label=FOM_LABEL)
+                             lims=(-R, R), labels=[(xlabel_hat(p[1]), xlabel_hat(p[2])) for p in ps], truth2_label=FOM_LABEL)
     save(joinpath(PLOTDIR, "nagumo_cross_sections_q9.png"), fig; px_per_unit=3)
 
     # Every coordinate plane of the r = 5 ROM (10 planes, 2 × 5) and of the r = 9 ROM (36 planes, 6 × 6)
@@ -121,7 +121,7 @@ if isfile(joinpath(PLANEDIR, "grid.csv"))
         r in RS || continue
         ps = all_planes(r)
         fig = plot_plane_grid(rom_rhs(roms[r]), estimates[r], [load_plane("rom", r, p) for p in ps], ps, r;
-                              title=L"Nagumo OpInf ROM, $r = %$r$", lims=(-R, R), labels=[qlabel(i) for i in 1:r], ncols,
+                              title=L"Nagumo OpInf ROM, $r = %$r$", lims=(-R, R), labels=[xlabel_hat(i) for i in 1:r], ncols,
                               truths2=[load_plane("fom", r, p) for p in ps], truth2_label=FOM_LABEL, vdot=true, skp=skp[r],
                               panel_size, labelsize=36)
         save(joinpath(PLOTDIR, "nagumo_cross_sections_all_r$(r).png"), fig; px_per_unit=2)
