@@ -23,7 +23,7 @@ With `published=true`, the formulas of SKP Eqs. (16), (18), (20) are reproduced 
 * `A2::AbstractArray{T}`: quadratic operator acting on ``x \\otimes x`` (n × n²)
 * `A3::AbstractArray{T}`: cubic operator acting on ``x \\otimes x \\otimes x`` (n × n³)
 * `dims::Tuple`: (1,2) quadratic, (1,3) cubic, (1,2,3) or (2,3) quadratic-cubic
-* `published::Bool`: reproduce the SKP formulas as published instead of the certified bound
+* `published::Bool`: reproduce the SKP formulas as published instead of the certified/corrected bound
 * `tol::Real`: tolerance for the symmetry check of `P`
 
 # Returns
@@ -87,6 +87,7 @@ function skp_levelsurface(P::AbstractArray{T}, A::AbstractArray{T}; A2::Abstract
     return ρ, c
 end
 
+## Just keeping older version
 
 # """
 #     skp_levelsurface(P::AbstractArray{T}, A::AbstractArray{T}, H::AbstractArray{T}=[], 
