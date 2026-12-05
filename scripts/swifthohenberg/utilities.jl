@@ -331,7 +331,8 @@ function plot_spectral_decay(S, rs, err; rmark, kmax=40, height=300)
                   ("OpInf train", :firebrick, :dash, :utriangle),
                   ("OpInf test", :firebrick, :solid, :utriangle)]
         for (name, c, ls, m) in styles
-            scatterlines!(ax2, collect(rs), err[name], label=name, color=c, linestyle=ls, marker=m,
+            label = name == "projection" ? "projection test" : name
+            scatterlines!(ax2, collect(rs), err[name], label=label, color=c, linestyle=ls, marker=m,
                           markersize=16, linewidth=3.5)
         end
         vlines!(ax2, [rmark], linestyle=:dash, color=:gray, linewidth=2)
