@@ -3,6 +3,9 @@ __old__/
 __graveyard__/
 __archive__/
 
+## Paper
+paper/
+
 ## Images and videos
 *.png
 *.pdf
