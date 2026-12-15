@@ -18,10 +18,29 @@ Add this repo directly from REPL
 ```
 
 ### Get Started
-Clone this repository and try the examples in `scripts` folder.
+The examples in the `scripts` folder need Julia 1.11 or later. Their environment expects two other packages in folders next to this repository:
 ```
-> julia --project="./scripts" scripts/ODE/2D_quad.jl
+> git clone https://github.com/smallpondtom/LyapunovFunctionInference.jl
+> git clone https://github.com/smallpondtom/UniqueKronecker.jl
+> git clone https://github.com/smallpondtom/PoMoReDa PolynomialModelReductionDataset.jl
+> cd LyapunovFunctionInference.jl
 ```
+Delete the two `HSL_jll` lines in `scripts/Project.toml` unless you have a local copy of this licensed library. The paper experiments do not use it. Then install the dependencies and try an example, such as the Van der Pol oscillator:
+```
+> julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
+> julia --project=scripts scripts/benchmark/vanderpol.jl
+```
+
+### Reproducing the paper
+After the setup above, run all experiments of the paper (Van der Pol oscillator, two-machine power system, Nagumo equation, and Swift-Hohenberg equation) from the root directory with
+```
+> julia run_paper_experiments.jl
+```
+or only some of them by name (`vanderpol`, `twomachine`, `nagumo`, `swifthohenberg`):
+```
+> julia run_paper_experiments.jl vanderpol twomachine
+```
+The results are written to the `data` and `plots` folders inside `scripts/benchmark`, `scripts/nagumo`, and `scripts/swifthohenberg`, and overwrite those of earlier runs. The full run takes several hours, most of it for the Swift-Hohenberg equation.
 
 ### Citing this work
 If you have used this method or code for your research, we would be grateful if you could cite us using the following BibTex:
@@ -37,5 +56,22 @@ If you have used this method or code for your research, we would be grateful if 
   address = {Orlando, FL},
   doi = {10.2514/6.2026-1617},
   langid = {english}
+}
+```
+
+and 
+
+```
+@misc{koike2026Physics,
+  title = {Physics-Informed Machine Learning to Characterize Stability of Reduced-Order Models with Lyapunov Function Inference},
+  author = {Koike, Tomoki},
+  year = {2026},
+  month = Dec,
+  number = {arXiv:2612.XXXXX},
+  eprint = {2612.XXXXX},
+  primaryclass = {math.NA},
+  publisher = {arXiv},
+  doi = {10.XXXXX/arXiv.2612.XXXXX},
+  archiveprefix = {arXiv},
 }
 ```
