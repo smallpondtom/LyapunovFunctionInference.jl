@@ -1,12 +1,16 @@
 # LyapunovFunctionInference.jl
 
 <div align="center">
+    <img alt="LyapInf logo" src="docs/src/assets/logo-dark.png" width="450" height="150">
+</div>
+
+<!-- <div align="center">
     <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/src/assets/logo-light.png">
         <img alt="logo" src="docs/src/assets/logo.png" width="450" height="150">
     </picture>
-</div>
+</div> -->
 
 ### Lyapunov function Inference (LyapInf)
 Lyapunov function Inference (LyapInf) is a scientific machine learning method in which propose a quadratic form for the unknown Lyapunov function and fit the unknown quadratic operator to system trajectory data by minimizing the average residual of the Zubov equation, a first-order partial differential equation whose solution yields a Lyapunov function.  Julia implementation of the LyapInf method.
