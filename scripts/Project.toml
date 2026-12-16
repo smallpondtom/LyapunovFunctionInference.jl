@@ -7,7 +7,6 @@ Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 GraphMakie = "1ecd5474-83a3-4783-bb4f-06765db800d2"
 Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
-HSL_jll = "017b0a0e-03f4-516a-9b91-836bbd1904dd"
 JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
 Kronecker = "2c470bb0-bcc8-11e8-3dad-c9649493f05e"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -22,7 +21,6 @@ SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 UniqueKronecker = "dd29a912-d12a-442e-ae57-6933397c0393"
 
 [sources]
-HSL_jll = {path = "../../lbt_HSL_jll.jl-2023.5.26/HSL_jll.jl-2023.5.26"}
 LyapunovFunctionInference = {path = ".."}
 PolynomialModelReductionDataset = {path = "../../PolynomialModelReductionDataset.jl"}
 UniqueKronecker = {path = "../../UniqueKronecker.jl"}
