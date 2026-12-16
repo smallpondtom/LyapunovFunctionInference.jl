@@ -25,7 +25,7 @@ The examples in the `scripts` folder need Julia 1.11 or later. Their environment
 > git clone https://github.com/smallpondtom/PoMoReDa PolynomialModelReductionDataset.jl
 > cd LyapunovFunctionInference.jl
 ```
-Delete the two `HSL_jll` lines in `scripts/Project.toml` unless you have a local copy of this licensed library. The paper experiments do not use it. Then install the dependencies and try an example, such as the Van der Pol oscillator:
+Then install the dependencies and try an example, such as the Van der Pol oscillator:
 ```
 > julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
 > julia --project=scripts scripts/benchmark/vanderpol.jl
