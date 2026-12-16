@@ -48,6 +48,9 @@ packets A cos(x - x_c) exp(-((x - x_c)/w)²) for the FOM, for the ROM, and as
 certified by each estimate. Narrow packets carry damped off-critical
 wavenumbers and need larger amplitudes to excite the pattern, so A*(w)
 decreases with w towards the threshold of the critical mode cos x.
+The ROM tests run to t = 400 as in the Nagumo study. The horizon t = 60 of the
+training trajectories gives the same regions on the (q₁, q₂) grid and the same
+thresholds for every r.
 
 Everything the figures need is saved in data/ (the Gram matrices of every γ
 of the sweeps in data/sweep_grams/), and `plot_lyapinf_rom.jl` draws them
@@ -88,6 +91,7 @@ num_ic = 100                              # initial conditions drawn uniformly o
 tf, dt_rom = 60.0, 0.01                   # horizon and time step of the training trajectories
 DS = 10                                   # downsampling of the training pairs
 τconv = 0.1                               # convergence test ‖q(tf)‖ ≤ τconv
+tf_ref = 400.0                            # horizon of the ROM convergence test of the references (see the header)
 ε = 1e-3                                  # eigenvalue margin
 nγ = 10                                   # γ values in the window
 max_iter = 300                            # iteration cap of each inner barrier solve
@@ -139,7 +143,7 @@ for r in RS
 end
 
 ## Reference stability regions on the (q₁, q₂) plane
-rom_converges(f) = q0 -> converges(f, q0; tf=tf, dt=dt_rom, τconv=τconv)
+rom_converges(f) = q0 -> converges(f, q0; tf=tf_ref, dt=dt_rom, τconv=τconv)
 fom_converges(Vr) = q0 -> !escaped(simulate(fom, Vr * q0))
 
 truths_rom = Dict(r => plane_truth(rom_converges(rom_rhs(roms[r])), plane, r, (-R, R); width=R / 40) for r in RS)
@@ -216,7 +220,7 @@ merge_files("threshold_amplitudes"; by_columns=true)
 
 open(joinpath(DATADIR, "settings.csv"), "w") do io
     foreach(kv -> println(io, join(kv, ",")),
-            ("R" => R, "plane_1" => plane[1], "plane_2" => plane[2], "num_ic" => num_ic, "tf" => tf, "epsilon" => ε,
+            ("R" => R, "plane_1" => plane[1], "plane_2" => plane[2], "num_ic" => num_ic, "tf" => tf, "tf_ref" => tf_ref, "epsilon" => ε,
              "n_directions" => nu, "n_refined" => nref, "eta" => log(1e6) / nu, "data_radii" => join(RHOS, " "), "weight" => WEIGHT))
 end
 for r in RS, est in estimates[r]

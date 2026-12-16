@@ -31,16 +31,17 @@ PLANEDIR = joinpath(DATADIR, "planes"); mkpath(PLANEDIR)
 Ω = (0.0, 4π); T = (0.0, 60.0); Nx = 2^6; dt = 1e-2; r_sh = -0.2; b = 1.8
 RS = (3, 5, 7)
 settings = Dict(String(row[1]) => row[2] for row in eachrow(readdlm(joinpath(DATADIR, "settings.csv"), ',')))
-R, tf = settings["R"], settings["tf"]
+R = settings["R"]
 dt_rom = 0.01
 τconv = 0.1
+tf_ref = 400.0           # horizon of the ROM convergence test, as in lyapinf_rom.jl
 width = R / 40
 
 ## Models
 fom = SwiftHohenbergFOM(; Ω, T, Nx, dt, r=r_sh, b)
 V = Matrix{Float64}(readdlm(joinpath(DATADIR, "pod_basis.csv"), ','))
 roms = Dict(r => load_rom(DATADIR, r) for r in RS)
-rom_converges(f) = q0 -> converges(f, q0; tf=tf, dt=dt_rom, τconv=τconv)
+rom_converges(f) = q0 -> converges(f, q0; tf=tf_ref, dt=dt_rom, τconv=τconv)
 fom_converges(Vr) = q0 -> !escaped(simulate(fom, Vr * q0))
 
 "Convergence mask of `test` on the plane `(i, j)` of R^r, nodes tested over the threads."
